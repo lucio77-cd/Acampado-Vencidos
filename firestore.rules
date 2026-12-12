@@ -1,0 +1,102 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // UID do dono: só ele pode criar o primeiro gerente/mercado
+    function ehDono() {
+      return request.auth != null
+        && request.auth.uid == '5d1mmVJNsNdDHt6l6YUwUatHP7y1';
+    }
+
+    function perfilExiste() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid));
+    }
+
+    function perfil() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data;
+    }
+
+    function ehGerente(m) {
+      return perfilExiste()
+        && perfil().tipo == 'gerente'
+        && perfil().mercadoId == m;
+    }
+
+    function ehSetor(m) {
+      return perfilExiste()
+        && perfil().tipo == 'setor'
+        && perfil().mercadoId == m
+        && perfil().ativo == true;
+    }
+
+    match /usuarios/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+
+      allow create: if (ehDono()
+                        && uid == request.auth.uid
+                        && request.resource.data.tipo == 'gerente')
+                    || (request.resource.data.tipo == 'setor'
+                        && ehGerente(request.resource.data.mercadoId));
+
+      allow update: if resource.data.tipo == 'setor'
+                    && ehGerente(resource.data.mercadoId)
+                    && request.resource.data.tipo == 'setor'
+                    && request.resource.data.mercadoId == resource.data.mercadoId;
+    }
+
+    match /mercados/{m} {
+      allow read: if ehGerente(m) || ehSetor(m);
+
+      allow create: if ehDono()
+                    && request.resource.data.gerenteUid == request.auth.uid;
+
+      allow update: if ehGerente(m)
+                    && request.resource.data.gerenteUid == resource.data.gerenteUid;
+
+      match /setores/{s} {
+        allow read, write: if ehGerente(m);
+      }
+
+      match /produtos/{p} {
+        allow read: if ehGerente(m) || ehSetor(m);
+        allow create, update: if ehGerente(m) || ehSetor(m);
+      }
+
+      match /lancamentos/{l} {
+        // Ler um lançamento específico (checar duplicado): o id começa com o UID do setor
+        allow get: if ehGerente(m)
+                   || (ehSetor(m) && l.matches(request.auth.uid + '_.*'));
+
+        // Listar: o setor só enxerga os próprios lançamentos
+        allow list: if ehGerente(m)
+                    || (ehSetor(m) && resource.data.setorUid == request.auth.uid);
+
+        allow create: if ehSetor(m)
+                      && request.resource.data.setorUid == request.auth.uid
+                      && request.resource.data.status == 'pendente'
+                      && request.resource.data.quantidade is int
+                      && request.resource.data.quantidade > 0
+                      && l == request.resource.data.setorUid + '_'
+                              + request.resource.data.codigoBarras + '_'
+                              + request.resource.data.validade;
+
+        allow update: if (ehGerente(m)
+                          && request.resource.data.diff(resource.data).affectedKeys()
+                               .hasOnly(['status', 'atualizadoEm']))
+                      || (ehSetor(m)
+                          && resource.data.setorUid == request.auth.uid
+                          && resource.data.status == 'pendente'
+                          && request.resource.data.status == 'pendente'
+                          && request.resource.data.quantidade is int
+                          && request.resource.data.quantidade > 0
+                          && request.resource.data.diff(resource.data).affectedKeys()
+                               .hasOnly(['quantidade', 'atualizadoEm']));
+
+        allow delete: if ehSetor(m)
+                      && resource.data.setorUid == request.auth.uid
+                      && resource.data.status == 'pendente';
+      }
+    }
+  }
+}
