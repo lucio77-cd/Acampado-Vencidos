@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Setor — Vencimentos</title>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <h1>Controle de Vencimentos<small id="sub">Setor</small></h1>
+    <button type="button" class="btn sec pequeno" id="btn-sair">Sair</button>
+  </header>
+
+  <main class="conteudo estreito">
+    <a class="btn grande" href="novo.html">+ Novo produto</a>
+
+    <section class="card" style="margin-top:14px">
+      <h2>Últimos lançamentos</h2>
+      <p class="meta">Dos últimos 7 dias. Confira antes de lançar, para não repetir um produto.</p>
+      <div id="msg" class="msg erro oculto"></div>
+      <div id="lista"><div class="vazio">Carregando...</div></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import {
+      db, exigirPerfil, sair, doc, getDoc, updateDoc, deleteDoc,
+      collection, query, where, onSnapshot, serverTimestamp
+    } from "./js/firebase.js";
+    import {
+      $, esc, diasRestantes, formatarData, nivelUrgencia,
+      ROTULO_STATUS, ROTULO_URGENCIA, toast, mensagemErro
+    } from "./js/util.js";
+
+    const { user, perfil } = await exigirPerfil("setor");
+    const M = perfil.mercadoId;
+    $("#sub").textContent = "Setor: " + perfil.setorNome;
+    $("#btn-sair").addEventListener("click", sair);
+
+    let cfg = { diasAtencao: 7, diasCritico: 3 };
+    try {
+      const m = (await getDoc(doc(db, "mercados", M))).data();
+      cfg = { diasAtencao: m.diasAtencao ?? 7, diasCritico: m.diasCritico ?? 3 };
+    } catch (e) { console.error(e); }
+
+    function ultimosDias(n) {
+      const saida = [];
+      const hoje = new Date();
+      for (let i = 0; i < n; i++) {
+        const x = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - i);
+        saida.push(`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`);
+      }
+      return saida;
+    }
+    const dias7 = ultimosDias(7);
+
+    let itens = [];
+
+    function quando(l) {
+      return l.criadoEm && l.criadoEm.toDate ? l.criadoEm.toDate() : new Date();
+    }
+
+    function desenhar() {
+      const lista = $("#lista");
+      if (!itens.length) {
+        lista.innerHTML = '<div class="vazio">Nenhum lançamento nos últimos 7 dias.</div>';
+        return;
+      }
+      const ordenados = [...itens].sort((a, b) => quando(b) - quando(a));
+      lista.innerHTML = ordenados.map((l) => {
+        const dias = diasRestantes(l.validade);
+        const nivel = nivelUrgencia(dias, cfg);
+        const hora = quando(l).toLocaleString("pt-BR", {
+          day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"
+        });
+        const pendente = l.status === "pendente";
+        return `
+          <div class="linha-setor">
+            <div>
+              <strong>${esc(l.produtoNome)}</strong>
+              <span class="selo ${esc(l.status)}">${esc(ROTULO_STATUS[l.status] || l.status)}</span>
+              <div class="meta">
+                ${esc(l.quantidade)} un. • validade ${formatarData(l.validade)}
+                <span class="selo ${nivel}">${ROTULO_URGENCIA[nivel]}</span>
+                ${l.lote ? " • lote " + esc(l.lote) : ""}
+              </div>
+              <div class="meta">Lançado em ${hora}</div>
+            </div>
+            ${pendente ? `
+              <div class="acoes">
+                <button type="button" class="btn sec pequeno" data-acao="qtd" data-id="${esc(l.id)}">Corrigir qtd.</button>
+                <button type="button" class="btn perigo pequeno" data-acao="excluir" data-id="${esc(l.id)}">Excluir</button>
+              </div>` : ""}
+          </div>`;
+      }).join("");
+    }
+
+    $("#lista").addEventListener("click", async (ev) => {
+      const botao = ev.target.closest("button[data-acao]");
+      if (!botao) return;
+      const l = itens.find((x) => x.id === botao.dataset.id);
+      if (!l) return;
+      const ref = doc(db, "mercados", M, "lancamentos", l.id);
+      botao.disabled = true;
+      try {
+        if (botao.dataset.acao === "qtd") {
+          const resp = prompt(`Nova quantidade de ${l.produtoNome}:`, l.quantidade);
+          if (resp === null) return;
+          const n = Number(resp);
+          if (!Number.isInteger(n) || n < 1 || n > 9999) {
+            toast("Digite um número inteiro maior que zero.");
+            return;
+          }
+          await updateDoc(ref, { quantidade: n, atualizadoEm: serverTimestamp() });
+          toast("Quantidade atualizada");
+        } else if (botao.dataset.acao === "excluir") {
+          if (!confirm(`Excluir o lançamento de ${l.produtoNome}?`)) return;
+          await deleteDoc(ref);
+          toast("Lançamento excluído");
+        }
+      } catch (e) {
+        console.error(e);
+        toast(mensagemErro(e));
+      } finally {
+        botao.disabled = false;
+      }
+    });
+
+    function erroSnap(e) {
+      console.error(e);
+      $("#msg").textContent = mensagemErro(e);
+      $("#msg").classList.remove("oculto");
+    }
+
+    const col = collection(db, "mercados", M, "lancamentos");
+
+    // Plano B: se o Firebase pedir índice, usa a consulta simples e filtra aqui.
+    function assinarSimples() {
+      onSnapshot(
+        query(col, where("setorUid", "==", user.uid)),
+        (snap) => {
+          itens = snap.docs
+            .map((d) => ({ id: d.id, ...d.data() }))
+            .filter((l) => dias7.includes(l.diaCriacao));
+          desenhar();
+        },
+        erroSnap
+      );
+    }
+
+    onSnapshot(
+      query(col, where("setorUid", "==", user.uid), where("diaCriacao", "in", dias7)),
+      (snap) => {
+        itens = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        desenhar();
+      },
+      (e) => {
+        if (e && e.code === "failed-precondition") assinarSimples();
+        else erroSnap(e);
+      }
+    );
+  </script>
+</body>
+</html>
