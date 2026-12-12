@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard — Vencimentos</title>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <h1>Controle de Vencimentos<small id="sub">Dashboard</small></h1>
+  </header>
+  <nav id="menu"></nav>
+
+  <main class="conteudo">
+    <div id="msg" class="msg erro oculto"></div>
+
+    <div class="cartoes" id="cartoes"></div>
+
+    <div class="filtros">
+      <select id="filtro-setor" aria-label="Filtrar por setor">
+        <option value="">Todos os setores</option>
+      </select>
+    </div>
+
+    <div class="abas">
+      <button type="button" id="aba-decisao" class="ativa">Decisão</button>
+      <button type="button" id="aba-tratados">Tratados</button>
+    </div>
+
+    <div id="conteudo-lista"><div class="vazio">Carregando...</div></div>
+  </main>
+
+  <script type="module">
+    import {
+      db, exigirPerfil, sair, doc, getDoc, updateDoc, collection,
+      query, where, orderBy, limit, onSnapshot, serverTimestamp
+    } from "./js/firebase.js";
+    import {
+      $, esc, diasRestantes, formatarData, nivelUrgencia,
+      ROTULO_STATUS, ROTULO_URGENCIA, toast, mensagemErro, montarMenuGerente
+    } from "./js/util.js";
+
+    const { perfil } = await exigirPerfil("gerente");
+    const M = perfil.mercadoId;
+    montarMenuGerente("dashboard", sair);
+
+    let cfg = { diasAtencao: 7, diasCritico: 3 };
+    try {
+      const m = (await getDoc(doc(db, "mercados", M))).data();
+      cfg = { diasAtencao: m.diasAtencao ?? 7, diasCritico: m.diasCritico ?? 3 };
+      if (m.nome) $("#sub").textContent = m.nome;
+    } catch (e) { console.error(e); }
+
+    let pendentes = [];
+    let recentes = [];
+    let aba = "decisao";
+    let filtroNivel = "todos";
+    let filtroSetor = "";
+    let chaveSetores = "";
+
+    function erroSnap(e) {
+      console.error(e);
+      $("#msg").textContent = mensagemErro(e);
+      $("#msg").classList.remove("oculto");
+    }
+
+    // ---------- helpers de desenho ----------
+    function textoDias(dias) {
+      if (dias < 0) return `<b>${-dias}</b><span>${-dias === 1 ? "dia vencido" : "dias vencido"}</span>`;
+      if (dias === 0) return `<b>Hoje</b><span>vence</span>`;
+      return `<b>${dias}</b><span>${dias === 1 ? "dia" : "dias"}</span>`;
+    }
+
+    function metaLinha(l) {
+      return [
+        esc(l.setorNome),
+        esc(l.quantidade) + " un.",
+        "vence " + formatarData(l.validade),
+        l.lote ? "lote " + esc(l.lote) : ""
+      ].filter(Boolean).join(" • ");
+    }
+
+    function atualizarSetores() {
+      const nomes = [...new Set([...pendentes, ...recentes].map((l) => l.setorNome).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, "pt-BR"));
+      const chave = nomes.join("|");
+      if (chave === chaveSetores) return;
+      chaveSetores = chave;
+      const sel = $("#filtro-setor");
+      sel.innerHTML = '<option value="">Todos os setores</option>' +
+        nomes.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+      sel.value = nomes.includes(filtroSetor) ? filtroSetor : "";
+      filtroSetor = sel.value;
+    }
+
+    function desenhar() {
+      atualizarSetores();
+
+      // Pendentes enriquecidos com dias e nível
+      const base = pendentes
+        .filter((l) => !filtroSetor || l.setorNome === filtroSetor)
+        .map((l) => {
+          const dias = diasRestantes(l.validade);
+          return { ...l, dias, nivel: nivelUrgencia(dias, cfg) };
+        });
+      const visiveis = base.filter((l) => l.dias <= cfg.diasAtencao);
+      const fora = base.length - visiveis.length;
+
+      const cont = { vencido: 0, critico: 0, atencao: 0 };
+      visiveis.forEach((l) => { cont[l.nivel]++; });
+
+      const cartoes = [
+        ["vencido", "vencido", cont.vencido, "Vencidos"],
+        ["critico", "critico", cont.critico, "Críticos"],
+        ["atencao", "atencao", cont.atencao, "Atenção"],
+        ["todos", "pendentes", visiveis.length, "Sem decisão"]
+      ];
+      $("#cartoes").innerHTML = cartoes.map(([chave, classe, n, rotulo]) => `
+        <button type="button" class="cartao ${classe} ${filtroNivel === chave ? "sel" : ""}" data-filtro="${chave}">
+          <span class="num">${n}</span><span class="rot">${rotulo}</span>
+        </button>`).join("");
+
+      $("#aba-decisao").classList.toggle("ativa", aba === "decisao");
+      $("#aba-tratados").classList.toggle("ativa", aba === "tratados");
+
+      const alvo = $("#conteudo-lista");
+      if (aba === "decisao") alvo.innerHTML = htmlDecisao(visiveis, fora);
+      else alvo.innerHTML = htmlTratados();
+    }
+
+    function htmlDecisao(visiveis, fora) {
+      const blocos = [
+        ["vencido", "Vencidos: retirar da venda"],
+        ["critico", "Críticos"],
+        ["atencao", "Atenção"]
+      ];
+      let html = "";
+      for (const [nivel, titulo] of blocos) {
+        if (filtroNivel !== "todos" && filtroNivel !== nivel) continue;
+        const lista = visiveis
+          .filter((l) => l.nivel === nivel)
+          .sort((a, b) => a.dias - b.dias || String(a.produtoNome).localeCompare(String(b.produtoNome), "pt-BR"));
+        if (!lista.length) continue;
+        html += `<div class="bloco-titulo">
+                   <span class="selo ${nivel}">${ROTULO_URGENCIA[nivel]}</span>
+                   <span>${esc(titulo)}</span>
+                   <span class="qtd">${lista.length} ${lista.length === 1 ? "produto" : "produtos"}</span>
+                 </div>`;
+        html += lista.map((l) => `
+          <div class="item ${nivel}">
+            <div class="dias">${textoDias(l.dias)}</div>
+            <div>
+              <div class="nome">${esc(l.produtoNome)}</div>
+              <div class="meta">${metaLinha(l)}</div>
+            </div>
+            <div class="acoes">
+              <button type="button" class="btn promo pequeno" data-acao="promocao" data-id="${esc(l.id)}">Em promoção</button>
+              <button type="button" class="btn sec pequeno" data-acao="retirado" data-id="${esc(l.id)}">Retirado</button>
+            </div>
+          </div>`).join("");
+      }
+      if (!html) {
+        html = '<div class="vazio">Nenhum produto pendente dentro do prazo de alerta.</div>';
+      }
+      if (fora > 0) {
+        html += `<p class="meta">${fora} ${fora === 1 ? "produto pendente fora" : "produtos pendentes fora"} do prazo de alerta (vencem em mais de ${cfg.diasAtencao} dias).</p>`;
+      }
+      return html;
+    }
+
+    function htmlTratados() {
+      const lista = recentes
+        .filter((l) => l.status !== "pendente")
+        .filter((l) => !filtroSetor || l.setorNome === filtroSetor);
+      if (!lista.length) return '<div class="vazio">Nada tratado ainda.</div>';
+      return `<p class="meta">Últimos movimentos.</p>` + lista.map((l) => {
+        const [a, m, d] = String(l.validade).split("-");
+        return `
+          <div class="item">
+            <div class="dias"><b>${d}/${m}</b><span>${a}</span></div>
+            <div>
+              <div class="nome">${esc(l.produtoNome)}
+                <span class="selo ${esc(l.status)}">${esc(ROTULO_STATUS[l.status] || l.status)}</span>
+              </div>
+              <div class="meta">${metaLinha(l)}</div>
+            </div>
+            <div class="acoes">
+              ${l.status === "promocao"
+                ? `<button type="button" class="btn sec pequeno" data-acao="retirado" data-id="${esc(l.id)}">Retirado</button>`
+                : ""}
+              <button type="button" class="btn sec pequeno" data-acao="pendente" data-id="${esc(l.id)}">Desfazer</button>
+            </div>
+          </div>`;
+      }).join("");
+    }
+
+    // ---------- interações ----------
+    $("#cartoes").addEventListener("click", (ev) => {
+      const b = ev.target.closest("button[data-filtro]");
+      if (!b) return;
+      const f = b.dataset.filtro;
+      filtroNivel = filtroNivel === f ? "todos" : f;
+      aba = "decisao";
+      desenhar();
+    });
+
+    $("#filtro-setor").addEventListener("change", (ev) => {
+      filtroSetor = ev.target.value;
+      desenhar();
+    });
+
+    $("#aba-decisao").addEventListener("click", () => { aba = "decisao"; desenhar(); });
+    $("#aba-tratados").addEventListener("click", () => { aba = "tratados"; desenhar(); });
+
+    $("#conteudo-lista").addEventListener("click", async (ev) => {
+      const botao = ev.target.closest("button[data-acao]");
+      if (!botao) return;
+      const status = botao.dataset.acao;
+      botao.disabled = true;
+      try {
+        await updateDoc(doc(db, "mercados", M, "lancamentos", botao.dataset.id), {
+          status,
+          atualizadoEm: serverTimestamp()
+        });
+        toast(status === "promocao" ? "Marcado em promoção"
+            : status === "retirado" ? "Marcado como retirado"
+            : "Voltou para pendente");
+      } catch (e) {
+        console.error(e);
+        toast(mensagemErro(e));
+        botao.disabled = false;
+      }
+    });
+
+    // ---------- dados em tempo real ----------
+    const col = collection(db, "mercados", M, "lancamentos");
+
+    onSnapshot(
+      query(col, where("status", "==", "pendente")),
+      (snap) => {
+        pendentes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        desenhar();
+      },
+      erroSnap
+    );
+
+    onSnapshot(
+      query(col, orderBy("atualizadoEm", "desc"), limit(60)),
+      (snap) => {
+        recentes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        desenhar();
+      },
+      erroSnap
+    );
+  </script>
+</body>
+</html>
