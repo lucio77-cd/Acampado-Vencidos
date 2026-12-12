@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Setores — Vencimentos</title>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <h1>Controle de Vencimentos<small>Setores e códigos de acesso</small></h1>
+  </header>
+  <nav id="menu"></nav>
+
+  <main class="conteudo">
+    <section class="card">
+      <h2>Novo setor</h2>
+      <div class="campo">
+        <label for="nome-setor">Nome do setor</label>
+        <input id="nome-setor" type="text" maxlength="40" placeholder="Ex.: Frios">
+      </div>
+      <button type="button" class="btn" id="btn-criar">Criar setor e gerar código</button>
+      <div id="msg" class="msg erro oculto"></div>
+    </section>
+
+    <section id="cartao-codigo" class="card oculto">
+      <h2 id="titulo-codigo"></h2>
+      <div class="codigo-grande" id="codigo-novo"></div>
+      <p class="meta">
+        Passe este código para o responsável do setor. No celular dele, é só abrir o
+        endereço do app, escolher <b>Setor</b> e digitar o código. Anote agora: depois você
+        também pode ver o código na lista abaixo.
+      </p>
+      <button type="button" class="btn sec" id="btn-copiar-novo">Copiar código</button>
+    </section>
+
+    <section class="card">
+      <h2>Setores cadastrados</h2>
+      <div id="lista"><div class="vazio">Carregando...</div></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import {
+      db, exigirPerfil, sair, criarUsuarioAuth, emailDoCodigo, doc, setDoc,
+      updateDoc, collection, onSnapshot, serverTimestamp
+    } from "./js/firebase.js";
+    import {
+      $, esc, gerarCodigo, formatarCodigo, copiarTexto, toast,
+      mensagemErro, montarMenuGerente
+    } from "./js/util.js";
+
+    const { perfil } = await exigirPerfil("gerente");
+    const M = perfil.mercadoId;
+    montarMenuGerente("subcontas", sair);
+
+    const msg = $("#msg");
+    const erro = (t) => { msg.textContent = t; msg.classList.remove("oculto"); };
+    const limparErro = () => msg.classList.add("oculto");
+
+    let setores = [];
+    let codigoMostrado = "";
+
+    async function criarSetor(nome) {
+      const codigo = gerarCodigo(8);
+      const uid = await criarUsuarioAuth(emailDoCodigo(codigo), codigo);
+      await setDoc(doc(db, "usuarios", uid), {
+        tipo: "setor", mercadoId: M, setorNome: nome, ativo: true,
+        criadoEm: serverTimestamp()
+      });
+      await setDoc(doc(db, "mercados", M, "setores", uid), {
+        nome, codigo, ativo: true, criadoEm: serverTimestamp()
+      });
+      return codigo;
+    }
+
+    async function alterarAtivo(uid, ativo) {
+      await updateDoc(doc(db, "usuarios", uid), { ativo });
+      await updateDoc(doc(db, "mercados", M, "setores", uid), { ativo });
+    }
+
+    function mostrarCodigo(nome, codigo) {
+      codigoMostrado = codigo;
+      $("#titulo-codigo").textContent = "Código do setor " + nome;
+      $("#codigo-novo").textContent = formatarCodigo(codigo);
+      $("#cartao-codigo").classList.remove("oculto");
+      $("#cartao-codigo").scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    $("#btn-copiar-novo").addEventListener("click", async () => {
+      toast((await copiarTexto(formatarCodigo(codigoMostrado))) ? "Código copiado" : "Não consegui copiar");
+    });
+
+    $("#btn-criar").addEventListener("click", async () => {
+      limparErro();
+      const nome = $("#nome-setor").value.trim();
+      if (nome.length < 2) return erro("Digite o nome do setor.");
+      const botao = $("#btn-criar");
+      botao.disabled = true;
+      botao.textContent = "Criando...";
+      try {
+        const codigo = await criarSetor(nome);
+        $("#nome-setor").value = "";
+        mostrarCodigo(nome, codigo);
+      } catch (e) {
+        console.error(e);
+        erro(mensagemErro(e));
+      } finally {
+        botao.disabled = false;
+        botao.textContent = "Criar setor e gerar código";
+      }
+    });
+
+    function desenhar() {
+      const lista = $("#lista");
+      if (!setores.length) {
+        lista.innerHTML = '<div class="vazio">Nenhum setor ainda. Crie o primeiro acima.</div>';
+        return;
+      }
+      lista.innerHTML = setores.map((s) => `
+        <div class="linha-setor">
+          <div>
+            <strong>${esc(s.nome)}</strong>
+            <span class="selo ${s.ativo ? "ok" : "retirado"}">${s.ativo ? "Ativo" : "Desativado"}</span>
+            <div class="meta">Código: <b class="mono">${esc(formatarCodigo(s.codigo))}</b></div>
+          </div>
+          <div class="acoes">
+            <button type="button" class="btn sec pequeno" data-acao="copiar" data-id="${s.id}">Copiar código</button>
+            ${s.ativo
+              ? `<button type="button" class="btn sec pequeno" data-acao="novo" data-id="${s.id}">Novo código</button>
+                 <button type="button" class="btn perigo pequeno" data-acao="desativar" data-id="${s.id}">Desativar</button>`
+              : `<button type="button" class="btn sec pequeno" data-acao="ativar" data-id="${s.id}">Reativar</button>`}
+          </div>
+        </div>`).join("");
+    }
+
+    $("#lista").addEventListener("click", async (ev) => {
+      const botao = ev.target.closest("button[data-acao]");
+      if (!botao) return;
+      const s = setores.find((x) => x.id === botao.dataset.id);
+      if (!s) return;
+      const acao = botao.dataset.acao;
+      botao.disabled = true;
+      try {
+        if (acao === "copiar") {
+          toast((await copiarTexto(formatarCodigo(s.codigo))) ? "Código copiado" : "Não consegui copiar");
+        } else if (acao === "desativar") {
+          if (!confirm(`Desativar o setor ${s.nome}? O celular dele perde o acesso.`)) return;
+          await alterarAtivo(s.id, false);
+          toast("Setor desativado");
+        } else if (acao === "ativar") {
+          await alterarAtivo(s.id, true);
+          toast("Setor reativado");
+        } else if (acao === "novo") {
+          if (!confirm(`Gerar novo código para ${s.nome}? O código antigo deixa de funcionar e o setor começa com a lista de lançamentos vazia na tela dele.`)) return;
+          const codigo = await criarSetor(s.nome);
+          await alterarAtivo(s.id, false);
+          mostrarCodigo(s.nome, codigo);
+        }
+      } catch (e) {
+        console.error(e);
+        erro(mensagemErro(e));
+      } finally {
+        botao.disabled = false;
+      }
+    });
+
+    onSnapshot(
+      collection(db, "mercados", M, "setores"),
+      (snap) => {
+        setores = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        setores.sort((a, b) =>
+          (b.ativo === true) - (a.ativo === true) || String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+        desenhar();
+      },
+      (e) => { console.error(e); erro(mensagemErro(e)); }
+    );
+  </script>
+</body>
+</html>
