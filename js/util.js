@@ -65,6 +65,45 @@ export const ROTULO_URGENCIA = {
   ok: "No prazo"
 };
 
+// ---------- Cor do setor ----------
+// Todas escuras o bastante para texto branco por cima.
+export const PALETA_SETORES = [
+  "#2563eb", "#db2777", "#0f766e", "#9333ea", "#a16207", "#0e7490",
+  "#4d7c0f", "#7c2d12", "#475569", "#c026d3", "#0369a1", "#15803d"
+];
+
+export const corValida = (c) => /^#[0-9a-fA-F]{6}$/.test(String(c || ""));
+
+// Cor de reserva para setor sem cor gravada: sempre a mesma para o mesmo nome.
+export function corPadraoSetor(nome) {
+  let h = 0;
+  for (const ch of String(nome || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return PALETA_SETORES[h % PALETA_SETORES.length];
+}
+
+export const corDoSetor = (s) =>
+  s && corValida(s.cor) ? s.cor.toLowerCase() : corPadraoSetor(s && s.nome);
+
+// Primeira cor da paleta que ainda não está em uso; se acabarem, recomeça.
+export function escolherCorLivre(usadas) {
+  const em = new Set([...usadas].map((c) => String(c).toLowerCase()));
+  return PALETA_SETORES.find((c) => !em.has(c)) || PALETA_SETORES[em.size % PALETA_SETORES.length];
+}
+
+// nome do setor -> cor. Setor ativo vale mais que desativado/substituído com o mesmo nome.
+export function mapaCoresPorNome(setores) {
+  const mapa = {};
+  const pesos = {};
+  for (const s of setores) {
+    const peso = s.ativo === true ? 2 : s.substituidoPor ? 0 : 1;
+    if (s.nome && (pesos[s.nome] === undefined || peso > pesos[s.nome])) {
+      mapa[s.nome] = corDoSetor(s);
+      pesos[s.nome] = peso;
+    }
+  }
+  return mapa;
+}
+
 // ---------- Código de acesso do setor ----------
 const ALFABETO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sem 0/O/1/I
 export function gerarCodigo(tamanho = 8) {

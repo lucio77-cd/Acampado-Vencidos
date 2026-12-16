@@ -1,0 +1,107 @@
+import {
+  db, exigirPerfil, sair, doc, getDoc, updateDoc, collection, getDocs, onSnapshot, serverTimestamp
+} from "../firebase.js";
+import {
+  $, esc, hojeISO, diasRestantes, formatarData, nivelUrgencia, dataValidaISO,
+  ROTULO_STATUS, ROTULO_URGENCIA, toast, mensagemErro, montarMenuGerente, mapaCoresPorNome, corValida, corPadraoSetor
+} from "../util.js";
+
+const { perfil } = await exigirPerfil("gerente");
+const M = perfil.mercadoId;
+montarMenuGerente("dashboard", sair);
+
+const id = new URLSearchParams(location.search).get("id") || "";
+const alvo = $("#produto");
+
+function erro(t) {
+  $("#msg").textContent = t;
+  $("#msg").classList.remove("oculto");
+}
+
+if (!id || id.includes("/")) {
+  alvo.innerHTML = '<div class="vazio">Produto não encontrado.</div>';
+  throw new Error("id inválido");
+}
+
+let cfg = { diasAtencao: 7, diasCritico: 3 };
+let cores = {};
+try {
+  const m = (await getDoc(doc(db, "mercados", M))).data();
+  cfg = { diasAtencao: m.diasAtencao ?? 7, diasCritico: m.diasCritico ?? 3 };
+} catch (e) { console.error(e); }
+try {
+  const snap = await getDocs(collection(db, "mercados", M, "setores"));
+  cores = mapaCoresPorNome(snap.docs.map((d) => d.data()));
+} catch (e) { console.error(e); }
+
+let atual = null;
+
+function desenhar() {
+  const l = atual;
+  const dias = dataValidaISO(l.validade) ? diasRestantes(l.validade) : null;
+  const nivel = dias === null ? "ok" : nivelUrgencia(dias, cfg);
+  const textoDias = dias === null ? ""
+    : dias < 0 ? `venceu há ${-dias} ${-dias === 1 ? "dia" : "dias"}`
+    : dias === 0 ? "vence hoje"
+    : `vence em ${dias} ${dias === 1 ? "dia" : "dias"}`;
+  const cor = corValida(cores[l.setorNome]) ? cores[l.setorNome] : corPadraoSetor(l.setorNome);
+  const criado = l.criadoEm && l.criadoEm.toDate ? l.criadoEm.toDate().toLocaleDateString("pt-BR") : "";
+
+  const botoes = l.status === "pendente"
+    ? `<button type="button" class="btn promo" data-acao="promocao">Em promoção</button>
+       <button type="button" class="btn sec" data-acao="retirado">Retirado</button>`
+    : l.status === "promocao"
+    ? `<button type="button" class="btn sec" data-acao="retirado">Retirado</button>
+       <button type="button" class="btn sec" data-acao="pendente">Desfazer</button>`
+    : `<button type="button" class="btn sec" data-acao="pendente">Desfazer</button>`;
+
+  alvo.innerHTML = `
+    <h2 class="produto-nome">${esc(l.produtoNome)}</h2>
+    <span class="selo ${esc(l.status)}">${esc(ROTULO_STATUS[l.status] || l.status)}</span>
+    ${l.status === "pendente" && dias !== null ? `<span class="selo ${nivel}">${ROTULO_URGENCIA[nivel]}</span>` : ""}
+    <dl class="ficha">
+      <div><dt>Validade</dt><dd>${esc(formatarData(l.validade))}<br><span class="meta">${esc(textoDias)}</span></dd></div>
+      <div><dt>Setor</dt><dd><i class="ponto" style="background:${cor}"></i>${esc(l.setorNome)}</dd></div>
+      <div><dt>Quantidade</dt><dd>${esc(l.quantidade)} un.</dd></div>
+      <div><dt>Lote</dt><dd>${esc(l.lote || "—")}</dd></div>
+      <div><dt>Código de barras</dt><dd class="mono">${esc(l.codigoBarras || "—")}</dd></div>
+      <div><dt>Lançado em</dt><dd>${esc(criado || "—")}</dd></div>
+    </dl>
+    <h2>Decisão</h2>
+    <div class="decisao">${botoes}</div>`;
+
+  // Voltar para o dia do calendário
+  const hoje = hojeISO();
+  $("#voltar").href = !dataValidaISO(l.validade) ? "dashboard.html"
+    : l.validade < hoje ? "dashboard.html#atrasados" : "dashboard.html#" + l.validade;
+}
+
+alvo.addEventListener("click", async (ev) => {
+  const b = ev.target.closest("button[data-acao]");
+  if (!b) return;
+  const status = b.dataset.acao;
+  alvo.querySelectorAll("button").forEach((x) => { x.disabled = true; });
+  try {
+    await updateDoc(doc(db, "mercados", M, "lancamentos", id), { status, atualizadoEm: serverTimestamp() });
+    toast(status === "promocao" ? "Marcado em promoção"
+        : status === "retirado" ? "Marcado como retirado"
+        : "Voltou para pendente");
+  } catch (e) {
+    console.error(e);
+    toast(mensagemErro(e));
+    alvo.querySelectorAll("button").forEach((x) => { x.disabled = false; });
+  }
+});
+
+onSnapshot(
+  doc(db, "mercados", M, "lancamentos", id),
+  (snap) => {
+    if (!snap.exists()) {
+      alvo.innerHTML = '<div class="vazio">Produto não encontrado.</div>';
+      return;
+    }
+    atual = snap.data();
+    desenhar();
+  },
+  (e) => { console.error(e); erro(mensagemErro(e)); }
+);

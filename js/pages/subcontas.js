@@ -1,10 +1,10 @@
 import {
-  db, exigirPerfil, sair, criarUsuarioAuth, emailDoCodigo, doc, writeBatch,
+  db, exigirPerfil, sair, criarUsuarioAuth, emailDoCodigo, doc, updateDoc, writeBatch,
   collection, onSnapshot, serverTimestamp
 } from "../firebase.js";
 import {
   $, esc, gerarCodigo, formatarCodigo, copiarTexto, toast,
-  mensagemErro, montarMenuGerente
+  mensagemErro, montarMenuGerente, corValida, corDoSetor, escolherCorLivre
 } from "../util.js";
 
 const { perfil } = await exigirPerfil("gerente");
@@ -25,6 +25,9 @@ let codigoMostrado = "";
 // substituído, sem botão de reativar.
 async function criarSetor(nome, antigo = null) {
   const codigo = gerarCodigo(8);
+  // Cor: na troca de código o setor mantém a do antigo; setor novo pega uma cor livre da paleta.
+  const cor = antigo ? corDoSetor(antigo)
+    : escolherCorLivre(setores.filter((s) => !s.substituidoPor).map((s) => corDoSetor(s)));
   await criarUsuarioAuth(emailDoCodigo(codigo), codigo, async (uid) => {
     const lote = writeBatch(db);
     lote.set(doc(db, "usuarios", uid), {
@@ -32,7 +35,7 @@ async function criarSetor(nome, antigo = null) {
       criadoEm: serverTimestamp()
     });
     lote.set(doc(db, "mercados", M, "setores", uid), {
-      nome, codigo, ativo: true, criadoEm: serverTimestamp()
+      nome, codigo, ativo: true, cor, criadoEm: serverTimestamp()
     });
     if (antigo) {
       lote.update(doc(db, "usuarios", antigo.id), { ativo: false });
@@ -105,6 +108,8 @@ function desenhar() {
     return `
     <div class="linha-setor">
       <div>
+        <input type="color" class="cor-setor" data-cor data-id="${esc(s.id)}" value="${corDoSetor(s)}"
+               aria-label="Cor do setor ${esc(s.nome)}" title="Cor do setor no calendário">
         <strong>${esc(s.nome)}</strong>
         <span class="selo ${s.ativo ? "ok" : "retirado"}">${s.ativo ? "Ativo" : "Desativado"}</span>
         <div class="meta">Código: <b class="mono">${esc(formatarCodigo(s.codigo))}</b></div>
@@ -150,6 +155,41 @@ $("#lista").addEventListener("click", async (ev) => {
   }
 });
 
+$("#lista").addEventListener("change", async (ev) => {
+  const campo = ev.target.closest("input[data-cor]");
+  if (!campo) return;
+  if (!corValida(campo.value)) return;
+  try {
+    await updateDoc(doc(db, "mercados", M, "setores", campo.dataset.id), { cor: campo.value.toLowerCase() });
+    toast("Cor atualizada");
+  } catch (e) {
+    console.error(e);
+    erro(mensagemErro(e));
+  }
+});
+
+// Setores criados antes das cores existirem: grava uma cor livre em cada um (uma vez só).
+let atribuindo = false;
+async function atribuirCoresFaltantes() {
+  const sem = setores.filter((s) => !s.substituidoPor && !corValida(s.cor));
+  if (atribuindo || !sem.length) return;
+  atribuindo = true;
+  try {
+    const usadas = setores.filter((s) => !s.substituidoPor && corValida(s.cor)).map((s) => s.cor);
+    const lote = writeBatch(db);
+    for (const s of sem) {
+      const cor = escolherCorLivre(usadas);
+      usadas.push(cor);
+      lote.update(doc(db, "mercados", M, "setores", s.id), { cor });
+    }
+    await lote.commit();
+  } catch (e) {
+    console.error(e);
+  } finally {
+    atribuindo = false;
+  }
+}
+
 onSnapshot(
   collection(db, "mercados", M, "setores"),
   (snap) => {
@@ -159,6 +199,7 @@ onSnapshot(
     setores.sort((a, b) =>
       ordem(a) - ordem(b) || String(a.nome).localeCompare(String(b.nome), "pt-BR"));
     desenhar();
+    atribuirCoresFaltantes();
   },
   (e) => { console.error(e); erro(mensagemErro(e)); }
 );

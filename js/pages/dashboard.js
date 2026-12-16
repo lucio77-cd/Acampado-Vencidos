@@ -4,8 +4,12 @@ import {
 } from "../firebase.js";
 import {
   $, esc, hojeISO, dataMaisDiasISO, diasRestantes, formatarData, nivelUrgencia,
-  ROTULO_STATUS, ROTULO_URGENCIA, toast, mensagemErro, montarMenuGerente
+  ROTULO_STATUS, ROTULO_URGENCIA, toast, mensagemErro, montarMenuGerente,
+  dataValidaISO, mapaCoresPorNome
 } from "../util.js";
+import {
+  ATRASADOS, agruparPendentes, htmlCalendario, htmlLegenda, htmlDetalheDia
+} from "../calendario.js";
 
 const { perfil } = await exigirPerfil("gerente");
 const M = perfil.mercadoId;
@@ -35,6 +39,27 @@ let aba = "decisao";
 let filtroNivel = "todos";
 let filtroSetor = "";
 let chaveSetores = "";
+
+// Calendário: período mostrado, dia aberto (AAAA-MM-DD ou "atrasados") e cores dos setores.
+let diasCalendario = 14;
+let diaSelecionado = "";
+let coresSetores = {};
+
+// A consulta traz pelo menos 30 dias, para o calendário cobrir o maior período.
+const janelaDias = () => Math.max(cfg.diasAtencao, 30);
+
+// O link da página do produto volta para cá com #AAAA-MM-DD ou #atrasados.
+function lerHash() {
+  const h = decodeURIComponent(location.hash.replace(/^#/, ""));
+  if (h === ATRASADOS) return ATRASADOS;
+  if (dataValidaISO(h) && h >= hojeISO()) return h;
+  return "";
+}
+diaSelecionado = lerHash();
+if (diaSelecionado && diaSelecionado !== ATRASADOS) {
+  const n = diasRestantes(diaSelecionado) + 1;
+  diasCalendario = n <= 7 ? 7 : n <= 14 ? 14 : 30;
+}
 
 function erroSnap(e) {
   console.error(e);
@@ -82,8 +107,9 @@ function desenhar() {
       return { ...l, dias, nivel: nivelUrgencia(dias, cfg) };
     });
   const visiveis = base.filter((l) => l.dias <= cfg.diasAtencao);
-  // No modo servidor a contagem vem de uma consulta à parte e não respeita o filtro de setor.
-  const fora = modoServidor ? (foraDoPrazo ?? 0) : base.length - visiveis.length;
+  // No modo servidor, o que passa da janela vem de uma contagem à parte, que não respeita o filtro
+  // de setor. A janela pode ser maior que o prazo de alerta (calendário), então soma os dois.
+  const fora = modoServidor ? (foraDoPrazo ?? 0) + (base.length - visiveis.length) : base.length - visiveis.length;
   const foraGlobal = modoServidor && !!filtroSetor;
 
   const cont = { vencido: 0, critico: 0, atencao: 0 };
@@ -100,12 +126,39 @@ function desenhar() {
       <span class="num">${n}</span><span class="rot">${rotulo}</span>
     </button>`).join("");
 
+  desenharCalendario();
+
   $("#aba-decisao").classList.toggle("ativa", aba === "decisao");
   $("#aba-tratados").classList.toggle("ativa", aba === "tratados");
 
   const alvo = $("#conteudo-lista");
   if (aba === "decisao") alvo.innerHTML = htmlDecisao(visiveis, fora, foraGlobal);
   else alvo.innerHTML = htmlTratados();
+}
+
+function desenharCalendario() {
+  const doSetor = pendentes.filter((l) => !filtroSetor || l.setorNome === filtroSetor);
+  const grupos = agruparPendentes(doSetor, diasCalendario);
+  if (diaSelecionado && diaSelecionado !== ATRASADOS && !grupos.dias.some((g) => g.iso === diaSelecionado)) {
+    diaSelecionado = "";
+  }
+  const nomes = [...new Set([...grupos.atrasados, ...grupos.dias.flatMap((g) => g.itens)]
+    .map((l) => l.setorNome || "Sem setor"))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+  document.querySelectorAll("#faixa-dias button").forEach((b) => {
+    b.classList.toggle("ativa", Number(b.dataset.dias) === diasCalendario);
+  });
+  $("#legenda-setores").innerHTML = htmlLegenda(nomes, coresSetores);
+  $("#calendario").innerHTML = htmlCalendario(grupos, coresSetores, { selecionado: diaSelecionado });
+
+  const det = $("#detalhe-dia");
+  if (diaSelecionado) {
+    det.innerHTML = htmlDetalheDia(diaSelecionado, grupos, coresSetores);
+    det.classList.remove("oculto");
+  } else {
+    det.classList.add("oculto");
+    det.innerHTML = "";
+  }
 }
 
 function htmlDecisao(visiveis, fora, foraGlobal) {
@@ -130,7 +183,7 @@ function htmlDecisao(visiveis, fora, foraGlobal) {
       <div class="item ${nivel}">
         <div class="dias">${textoDias(l.dias)}</div>
         <div>
-          <div class="nome">${esc(l.produtoNome)}</div>
+          <a class="nome" href="produto.html?id=${encodeURIComponent(l.id)}">${esc(l.produtoNome)}</a>
           <div class="meta">${metaLinha(l)}</div>
         </div>
         <div class="acoes">
@@ -162,7 +215,7 @@ function htmlTratados() {
       <div class="item">
         <div class="dias"><b>${d}/${m}</b><span>${a}</span></div>
         <div>
-          <div class="nome">${esc(l.produtoNome)}
+          <div class="nome"><a class="nome" href="produto.html?id=${encodeURIComponent(l.id)}">${esc(l.produtoNome)}</a>
             <span class="selo ${esc(l.status)}">${esc(ROTULO_STATUS[l.status] || l.status)}</span>
           </div>
           <div class="meta">${metaLinha(l)}</div>
@@ -192,6 +245,24 @@ $("#filtro-setor").addEventListener("change", (ev) => {
   desenhar();
 });
 
+$("#faixa-dias").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-dias]");
+  if (!b) return;
+  diasCalendario = Number(b.dataset.dias);
+  desenharCalendario();
+});
+
+$("#calendario").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-dia]");
+  if (!b) return;
+  diaSelecionado = diaSelecionado === b.dataset.dia ? "" : b.dataset.dia;
+  try {
+    history.replaceState(null, "", diaSelecionado ? "#" + diaSelecionado : location.pathname + location.search);
+  } catch {}
+  desenharCalendario();
+  if (diaSelecionado) $("#detalhe-dia").scrollIntoView({ behavior: "smooth", block: "nearest" });
+});
+
 $("#aba-decisao").addEventListener("click", () => { aba = "decisao"; desenhar(); });
 $("#aba-tratados").addEventListener("click", () => { aba = "tratados"; desenhar(); });
 
@@ -218,7 +289,8 @@ $("#conteudo-lista").addEventListener("click", async (ev) => {
 // ---------- dados em tempo real ----------
 const col = collection(db, "mercados", M, "lancamentos");
 
-const limiteAlertaISO = () => dataMaisDiasISO(cfg.diasAtencao);
+// Limite da consulta (e da contagem do que fica além dela): cobre o prazo de alerta e o calendário.
+const limiteAlertaISO = () => dataMaisDiasISO(janelaDias());
 
 function assinarPendentes() {
   if (cancelarPendentes) cancelarPendentes();
@@ -264,6 +336,16 @@ async function atualizarForaDoPrazo() {
 }
 
 assinarPendentes();
+
+// Cores dos setores (calendário e legenda)
+onSnapshot(
+  collection(db, "mercados", M, "setores"),
+  (snap) => {
+    coresSetores = mapaCoresPorNome(snap.docs.map((d) => d.data()));
+    desenhar();
+  },
+  (e) => console.error(e)
+);
 
 // A cada 2 minutos, com a tela aberta: se virou o dia, a janela de alerta mudou e a consulta é refeita;
 // senão, atualiza a contagem dos pendentes fora do prazo (eles não passam pela consulta acima).

@@ -15,6 +15,20 @@
   <main class="conteudo">
     <div id="msg" class="msg erro oculto"></div>
 
+    <section class="card panorama" aria-labelledby="titulo-panorama">
+      <div class="eyebrow">Visão panorâmica do vencimento</div>
+      <h2 id="titulo-panorama">O que vence nos próximos dias, e de qual setor?</h2>
+      <p class="meta">Cada quadrado é um dia. As cores mostram a proporção de produtos de cada setor. Toque num dia para ver a lista e num produto para decidir.</p>
+      <div class="faixa-dias" id="faixa-dias" role="group" aria-label="Período do calendário">
+        <button type="button" data-dias="7">7 dias</button>
+        <button type="button" data-dias="14" class="ativa">14 dias</button>
+        <button type="button" data-dias="30">30 dias</button>
+      </div>
+      <div id="legenda-setores" class="chips"></div>
+      <div id="calendario"></div>
+      <div id="detalhe-dia" class="detalhe-dia oculto"></div>
+    </section>
+
     <div class="cartoes" id="cartoes"></div>
 
     <div class="filtros">

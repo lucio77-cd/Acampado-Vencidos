@@ -33,16 +33,18 @@ O setor lança o que está vencendo, o gerente vê tudo numa tela só e decide o
 ├── index.html            Acesso (setor por código, gerente por e-mail e senha)
 ├── setor.html            Tela do setor: últimos lançamentos e botão de novo produto
 ├── novo.html             Salvar produto: código de barras, foto do rótulo, validade, lote, quantidade
-├── dashboard.html        Dashboard do gerente: cartões, lista de decisão e aba Tratados
+├── dashboard.html        Dashboard do gerente: calendário de vencimentos, cartões, lista de decisão e aba Tratados
+├── produto.html          Página do produto: ficha completa e decisão (em promoção, retirado, desfazer)
 ├── subcontas.html        Gerente cria setores, gera e desativa códigos de acesso
 ├── configuracao.html     Nome do mercado e prazos de alerta (atenção e crítico)
 ├── css/
 │   └── estilo.css        Estilos de todas as telas
 ├── js/
 │   ├── firebase.js       Inicialização do Firebase e funções de acesso usadas por todas as páginas
-│   ├── util.js           Datas, urgência, códigos, avisos e menu
+│   ├── util.js           Datas, urgência, cores dos setores, códigos, avisos e menu
+│   ├── calendario.js     Calendário de vencimentos (agrupamento por dia, proporção por setor, HTML)
 │   ├── pwa.js            Manifesto, service worker e aviso de instalação
-│   └── pages/            Um script por página (index, setor, novo, dashboard, subcontas, configuracao)
+│   └── pages/            Um script por página (index, setor, novo, dashboard, produto, subcontas, configuracao)
 ├── manifest.webmanifest  Dados do app instalável
 ├── sw.js                 Service worker (rede primeiro, cópia local como reserva)
 ├── icons/
@@ -62,7 +64,7 @@ usuarios/{uid}
 mercados/{mercadoId}
     nome, gerenteUid, diasAtencao, diasCritico
   ├─ setores/{uid do setor}
-  │     nome, codigo, ativo
+  │     nome, codigo, ativo, cor (#rrggbb, usada no calendário)
   ├─ produtos/{código de barras}
   │     nome                      (catálogo: o nome é digitado uma vez só)
   └─ lancamentos/{setorUid_codigoBarras_validade}
@@ -106,6 +108,15 @@ pendente ──► em promoção ──► retirado
 Urgência (calculada pelos dias restantes e pelos prazos da configuração, padrão 7 e 3 dias):
 vencido (menos de 0), crítico (até o prazo crítico), atenção (até o prazo de atenção).
 
+## Calendário de vencimentos e cores dos setores
+
+No topo do dashboard, a **visão panorâmica do vencimento** responde: *o que vence nos próximos dias, e de qual setor?*
+- Cada setor tem uma cor (escolhida automaticamente ao criar; o gerente troca em **Setores**, no círculo colorido ao lado do nome). O novo código de um setor mantém a cor dele.
+- O calendário tem um quadrado por dia, com filtro de 7, 14 ou 30 dias. Dentro do quadrado, faixas coloridas mostram a proporção de produtos de cada setor, com a porcentagem. O número no canto é o total de produtos do dia.
+- O quadrado "Vencidos" reúne o que já passou da validade e continua pendente.
+- Tocar num dia abre a lista de produtos; tocar num produto abre a página dele (`produto.html`), onde o gerente decide. O botão "Voltar ao calendário" volta para o mesmo dia (o dia fica no endereço, `#AAAA-MM-DD`).
+- O filtro de setor do dashboard também vale para o calendário. A proporção é pelo número de produtos (lançamentos), não pela quantidade de unidades.
+
 ## Desafios e decisões
 
 **Ler a validade da foto.** Impressão de validade em embalagem costuma ser apagada, curvada ou em jato de tinta, e a leitura automática erra. Decisão: o app só preenche os campos, a pessoa confirma antes de salvar. Como não guardamos a foto, não há como conferir depois, então a confirmação é obrigatória. Há também um botão "Ver texto lido" para calibrar a leitura com produtos reais.
@@ -124,7 +135,7 @@ vencido (menos de 0), crítico (até o prazo crítico), atenção (até o prazo 
 
 **Consultas sem índices compostos.** As consultas foram pensadas para funcionar apenas com filtros de igualdade e ordenações simples. Se o Firebase pedir um índice, a tela do setor usa uma consulta alternativa automaticamente.
 As exceções são duas consultas do dashboard, que usam índices compostos na coleção `lancamentos`:
-- **Pendentes** (lista de decisão): `status` crescente e `validade` crescente. O servidor manda só o que vence dentro do prazo de alerta (no máximo 500) e uma contagem do que ficou fora. Sem o índice, o dashboard volta a baixar todos os pendentes.
+- **Pendentes** (lista de decisão): `status` crescente e `validade` crescente. O servidor manda só o que vence nos próximos 30 dias (ou no prazo de alerta, se for maior), no máximo 500, e uma contagem do que ficou fora. Sem o índice, o dashboard volta a baixar todos os pendentes.
 - **Tratados**: `status` crescente e `atualizadoEm` decrescente. Sem o índice, a aba usa a consulta anterior (os 60 itens mais recentemente alterados).
 
 Para criar cada índice, abra o dashboard e use o link que o Firebase mostra no console do navegador (F12).
