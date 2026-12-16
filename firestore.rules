@@ -45,6 +45,12 @@ service cloud.firestore {
         && d.atualizadoEm == request.time;
     }
 
+    // Catálogo de produtos: só o nome (2 a 80 caracteres) e a data de atualização
+    function produtoValido(d) {
+      return d.keys().hasOnly(['nome', 'atualizadoEm'])
+        && d.nome is string && d.nome.size() >= 2 && d.nome.size() <= 80;
+    }
+
     match /usuarios/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
 
@@ -75,7 +81,10 @@ service cloud.firestore {
 
       match /produtos/{p} {
         allow read: if ehGerente(m) || ehSetor(m);
-        allow create, update: if ehGerente(m) || ehSetor(m);
+
+        // O setor só cadastra produto novo; renomear um produto existente é com o gerente.
+        allow create: if (ehGerente(m) || ehSetor(m)) && produtoValido(request.resource.data);
+        allow update: if ehGerente(m) && produtoValido(request.resource.data);
       }
 
       match /lancamentos/{l} {
