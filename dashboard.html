@@ -245,14 +245,30 @@
       erroSnap
     );
 
-    onSnapshot(
-      query(col, orderBy("atualizadoEm", "desc"), limit(60)),
-      (snap) => {
-        recentes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        desenhar();
-      },
-      erroSnap
-    );
+    // Tratados: só o que já foi decidido, para novos lançamentos não empurrarem as decisões para fora
+    // dos 60 itens. Precisa de um índice composto (status + atualizadoEm). Se ele ainda não existir,
+    // volta para a consulta simples (últimos 60 alterados) até o índice ser criado.
+    function assinarRecentes(comIndice) {
+      const consulta = comIndice
+        ? query(col, where("status", "in", ["promocao", "retirado"]), orderBy("atualizadoEm", "desc"), limit(60))
+        : query(col, orderBy("atualizadoEm", "desc"), limit(60));
+      onSnapshot(
+        consulta,
+        (snap) => {
+          recentes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          desenhar();
+        },
+        (e) => {
+          if (comIndice && e && e.code === "failed-precondition") {
+            console.warn("Falta o índice de Tratados (status + atualizadoEm). Link para criar:", e.message);
+            assinarRecentes(false);
+          } else {
+            erroSnap(e);
+          }
+        }
+      );
+    }
+    assinarRecentes(true);
   </script>
 </body>
 </html>
