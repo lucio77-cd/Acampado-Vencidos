@@ -30,6 +30,21 @@ service cloud.firestore {
         && perfil().ativo == true;
     }
 
+    // Validação dos campos de um novo lançamento (os limites do app, agora também no servidor)
+    function lancamentoValido(d) {
+      return d.keys().hasOnly(['codigoBarras', 'produtoNome', 'validade', 'lote', 'quantidade',
+                               'setorUid', 'setorNome', 'status', 'diaCriacao', 'criadoEm', 'atualizadoEm'])
+        && d.codigoBarras is string && d.codigoBarras.size() >= 6 && d.codigoBarras.size() <= 48
+        && d.produtoNome is string && d.produtoNome.size() >= 2 && d.produtoNome.size() <= 80
+        && d.validade is string && d.validade.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && d.lote is string && d.lote.size() <= 30
+        && d.quantidade is int && d.quantidade >= 1 && d.quantidade <= 9999
+        && d.setorNome is string && d.setorNome == perfil().setorNome
+        && d.diaCriacao is string && d.diaCriacao.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && d.criadoEm == request.time
+        && d.atualizadoEm == request.time;
+    }
+
     match /usuarios/{uid} {
       allow read: if request.auth != null && request.auth.uid == uid;
 
@@ -75,13 +90,14 @@ service cloud.firestore {
         allow create: if ehSetor(m)
                       && request.resource.data.setorUid == request.auth.uid
                       && request.resource.data.status == 'pendente'
-                      && request.resource.data.quantidade is int
-                      && request.resource.data.quantidade > 0
+                      && lancamentoValido(request.resource.data)
                       && l == request.resource.data.setorUid + '_'
                               + request.resource.data.codigoBarras + '_'
                               + request.resource.data.validade;
 
         allow update: if (ehGerente(m)
+                          && request.resource.data.status in ['pendente', 'promocao', 'retirado']
+                          && request.resource.data.atualizadoEm == request.time
                           && request.resource.data.diff(resource.data).affectedKeys()
                                .hasOnly(['status', 'atualizadoEm']))
                       || (ehSetor(m)
@@ -89,7 +105,9 @@ service cloud.firestore {
                           && resource.data.status == 'pendente'
                           && request.resource.data.status == 'pendente'
                           && request.resource.data.quantidade is int
-                          && request.resource.data.quantidade > 0
+                          && request.resource.data.quantidade >= 1
+                          && request.resource.data.quantidade <= 9999
+                          && request.resource.data.atualizadoEm == request.time
                           && request.resource.data.diff(resource.data).affectedKeys()
                                .hasOnly(['quantidade', 'atualizadoEm']));
 
