@@ -367,12 +367,20 @@
       return dataValidaISO(iso) ? iso : null;
     }
 
-    function varrer(texto, regex, fazISO, achados) {
+    // "parcial" marca datas só com mês e ano, que são fáceis de confundir com peso, preço ou lote.
+    function varrer(texto, regex, fazISO, achados, parcial = false) {
       return texto.replace(regex, (...a) => {
         const casou = a[0];
         const posicao = a[a.length - 2];
         const iso = fazISO(a);
-        if (iso) achados.push({ iso, ctx: texto.slice(Math.max(0, posicao - 18), posicao) });
+        if (iso) {
+          achados.push({
+            iso,
+            parcial,
+            ctx: texto.slice(Math.max(0, posicao - 18), posicao),
+            ctxLongo: texto.slice(Math.max(0, posicao - 30), posicao)
+          });
+        }
         return " ".repeat(casou.length);
       });
     }
@@ -396,12 +404,14 @@
         if (m < 1 || m > 12) return null;
         if (y < 100) y += 2000;
         return montarISO(new Date(y, m, 0).getDate(), m, y);
-      }, achados);
+      }, achados, true);
 
       const anoAtual = new Date().getFullYear();
       const plausiveis = achados.filter((x) => {
         const ano = +x.iso.slice(0, 4);
-        return ano >= anoAtual - 1 && ano <= anoAtual + 5;
+        if (ano < anoAtual - 1 || ano > anoAtual + 5) return false;
+        // Mês/ano (ex.: 10/26, 11.26) só vale perto de "VAL", "VENC"...; sozinho pode ser peso, preço ou lote.
+        return !x.parcial || /VAL|VENC|CONSUM|USAR|USE|BEST|EXP/.test(x.ctxLongo);
       });
       if (!plausiveis.length) return null;
 
