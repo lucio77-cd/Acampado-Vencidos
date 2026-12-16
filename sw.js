@@ -9,6 +9,7 @@ const BASICOS = [
   "js/firebase.js",
   "js/util.js",
   "js/pwa.js",
+  "js/pages/index.js",
   "manifest.webmanifest",
   "icons/icon.svg"
 ];
