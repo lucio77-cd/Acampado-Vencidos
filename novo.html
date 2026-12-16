@@ -142,6 +142,16 @@
         ? ts.toDate().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
         : "agora";
 
+    // Confere o dígito verificador de códigos GTIN (EAN-8, UPC-A, EAN-13, GTIN-14).
+    // Outros formatos (code 128, code 39...) não têm esse dígito e passam direto.
+    function gtinValido(c) {
+      if (!/^(\d{8}|\d{12,14})$/.test(c)) return true;
+      const d = c.split("").map(Number);
+      const dv = d.pop();
+      const soma = d.reverse().reduce((s, n, i) => s + n * (i % 2 === 0 ? 3 : 1), 0);
+      return (10 - (soma % 10)) % 10 === dv;
+    }
+
     // ---------- câmera e leitor de código de barras ----------
     let stream = null;
     let timer = null;
@@ -224,12 +234,15 @@
       esconder("#msg-codigo");
       const c = $("#codigo-manual").value.replace(/[^0-9A-Za-z]/g, "");
       if (c.length < 6) return mostrar("#msg-codigo", "Digite o código de barras completo.", "erro");
+      if (!gtinValido(c) &&
+          !confirm("O dígito verificador deste código não confere, então pode haver erro de digitação.\n\nUsar mesmo assim?")) return;
       pararCamera();
       definirCodigo(c);
     });
 
     // ---------- código definido: carrega o produto ----------
     async function definirCodigo(codigo) {
+      tokenDup++; // descarta qualquer verificação de duplicado do código anterior ainda em andamento
       estado.codigo = codigo;
       estado.nomeCatalogo = "";
       estado.existente = null;
@@ -252,9 +265,10 @@
       } catch (e) { console.error(e); }
 
       $("#nome").value = estado.nomeCatalogo;
+      $("#nome").readOnly = !!estado.nomeCatalogo; // o nome do catálogo só o gerente altera
       mostrar("#info-produto",
         estado.nomeCatalogo
-          ? "Produto já cadastrado. Confira o nome."
+          ? "Produto já cadastrado. O nome vem do catálogo; se estiver errado, avise o gerente."
           : "Produto novo: digite o nome uma vez. Nos próximos lançamentos ele aparece sozinho.",
         "info");
 
