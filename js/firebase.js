@@ -1,4 +1,5 @@
 // Firebase via CDN (sem build). Todas as páginas importam daqui.
+import "./pwa.js";
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword,
@@ -45,6 +46,28 @@ export async function carregarPerfil(uid) {
   return snap.exists() ? snap.data() : null;
 }
 
+// Tela mostrada quando a internet cai: mantém o login e deixa tentar de novo.
+function telaSemConexao() {
+  if (document.getElementById("sem-conexao")) return;
+  const d = document.createElement("div");
+  d.id = "sem-conexao";
+  d.style.cssText =
+    "position:fixed;inset:0;z-index:200;background:#f4f6f4;display:flex;flex-direction:column;" +
+    "align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;" +
+    "font:16px system-ui,sans-serif;color:#1d2a22";
+  d.innerHTML =
+    "<b style='font-size:1.15rem'>Sem conexão com o servidor</b>" +
+    "<span>Verifique a internet e tente de novo. Seu login continua ativo.</span>";
+  const b = document.createElement("button");
+  b.textContent = "Tentar de novo";
+  b.style.cssText =
+    "font:inherit;font-weight:700;border:0;border-radius:12px;padding:14px 22px;" +
+    "background:#1b6b3a;color:#fff;cursor:pointer";
+  b.addEventListener("click", () => location.reload());
+  d.appendChild(b);
+  document.body.appendChild(d);
+}
+
 // Garante que há alguém logado com o tipo certo ("gerente" ou "setor").
 // Se não houver, volta para a tela de acesso.
 export async function exigirPerfil(tipo) {
@@ -53,8 +76,19 @@ export async function exigirPerfil(tipo) {
     location.replace("index.html");
     return new Promise(() => {});
   }
+
   let perfil = null;
-  try { perfil = await carregarPerfil(user.uid); } catch (e) { console.error(e); }
+  try {
+    perfil = await carregarPerfil(user.uid);
+  } catch (e) {
+    console.error(e);
+    if (!e || e.code !== "permission-denied") {
+      // Falha de rede: não desloga, só pede para tentar de novo.
+      telaSemConexao();
+      return new Promise(() => {});
+    }
+  }
+
   const invalido =
     !perfil ||
     perfil.tipo !== tipo ||
