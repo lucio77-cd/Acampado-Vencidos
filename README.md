@@ -119,6 +119,7 @@ vencido (menos de 0), crítico (até o prazo crítico), atenção (até o prazo 
 **Sem ambiente local nem ferramenta de build.** Tudo usa módulos do navegador e bibliotecas por CDN, com versão fixa para o Firebase. Os arquivos são editados inteiros, pelo GitHub.
 
 **Consultas sem índices compostos.** As consultas foram pensadas para funcionar apenas com filtros de igualdade e ordenações simples. Se o Firebase pedir um índice, a tela do setor usa uma consulta alternativa automaticamente.
+A única exceção é a aba **Tratados** do dashboard, que filtra por status e ordena por data de alteração e por isso usa um índice composto: na coleção `lancamentos`, `status` crescente e `atualizadoEm` decrescente. Enquanto o índice não existir, a aba usa a consulta anterior (os 60 itens mais recentemente alterados). Para criá-lo, abra o dashboard e use o link que o Firebase mostra no console do navegador (F12).
 
 **Dashboard lido em 3 minutos.** A tela mostra só o que precisa de decisão (pendentes dentro do prazo de alerta), organizado por urgência, com um toque por decisão. O resto fica na aba Tratados.
 
