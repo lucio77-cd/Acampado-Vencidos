@@ -41,13 +41,15 @@ O setor lança o que está vencendo, o gerente vê tudo numa tela só e decide o
 ├── js/
 │   ├── firebase.js       Inicialização do Firebase e funções de acesso usadas por todas as páginas
 │   ├── util.js           Datas, urgência, códigos, avisos e menu
-│   └── pwa.js            Manifesto, service worker e aviso de instalação
+│   ├── pwa.js            Manifesto, service worker e aviso de instalação
+│   └── pages/            Um script por página (index, setor, novo, dashboard, subcontas, configuracao)
 ├── manifest.webmanifest  Dados do app instalável
 ├── sw.js                 Service worker (rede primeiro, cópia local como reserva)
 ├── icons/
 │   ├── icon.svg
 │   └── icon-maskable.svg
 ├── firestore.rules       Regras de segurança (copiar para o console do Firebase)
+├── vercel.json           Cabeçalhos de segurança (CSP completa em modo Report-Only)
 └── README.md
 ```
 
@@ -115,6 +117,8 @@ vencido (menos de 0), crítico (até o prazo crítico), atenção (até o prazo 
 **Entrar só com um código.** O Firebase exige e-mail e senha, então o código do setor vira os dois por trás. O gerente cria a conta do setor usando um segundo app do Firebase, para não ser deslogado. Consequência: **gerar novo código cria uma conta nova**. O histórico antigo continua no dashboard, mas some da tela do setor.
 
 **Segurança sem servidor.** A chave do Firebase no código é pública por natureza. Quem protege os dados são as regras do Firestore: o setor só vê e altera os próprios lançamentos pendentes, e só o gerente decide o status. O primeiro gerente é identificado pelo UID, definido na função `ehDono()` de `firestore.rules`.
+
+**Cabeçalhos de segurança.** O `vercel.json` aplica em todas as páginas `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` (câmera só no próprio site) e uma CSP mínima (`frame-ancestors`, `object-src`, `base-uri`, `form-action`). A CSP completa, que limita de onde vêm scripts, estilos e conexões, está em modo **Report-Only**: ela só registra violações no console (F12), sem bloquear nada, porque a leitura da validade (Tesseract) carrega worker, WebAssembly e idioma de outros endereços e isso precisa ser conferido num navegador antes. Para ativar: abra cada tela (inclusive a câmera e a leitura da foto), confira que nenhuma mensagem "[Report Only]" aparece e troque a chave `Content-Security-Policy-Report-Only` por `Content-Security-Policy` no `vercel.json`. É por isso que o código de cada página fica em `js/pages/`, sem scripts inline.
 
 **Sem ambiente local nem ferramenta de build.** Tudo usa módulos do navegador e bibliotecas por CDN, com versão fixa para o Firebase. Os arquivos são editados inteiros, pelo GitHub.
 
