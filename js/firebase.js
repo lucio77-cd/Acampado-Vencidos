@@ -3,11 +3,11 @@ import "./pwa.js";
 import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {
   getAuth, onAuthStateChanged, signInWithEmailAndPassword,
-  createUserWithEmailAndPassword, signOut
+  createUserWithEmailAndPassword, deleteUser, signOut
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection,
-  query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp
+  query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp, writeBatch
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 export const firebaseConfig = {
@@ -26,7 +26,7 @@ export const db = getFirestore(app);
 export {
   onAuthStateChanged, signInWithEmailAndPassword, signOut,
   doc, getDoc, setDoc, updateDoc, deleteDoc, collection,
-  query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp
+  query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp, writeBatch
 };
 
 // Cada setor entra só com um código. Por trás, o código vira e-mail + senha.
@@ -107,12 +107,23 @@ export async function sair() {
 }
 
 // Cria a conta de um setor SEM deslogar o gerente (usa um app secundário).
-export async function criarUsuarioAuth(email, senha) {
+// Se for passada "aoCriar(uid)" (a gravação dos documentos no Firestore) e ela falhar,
+// a conta recém-criada é apagada, para não sobrar usuário órfão no Authentication.
+export async function criarUsuarioAuth(email, senha, aoCriar) {
   const secApp = initializeApp(firebaseConfig, "sec-" + Date.now());
   try {
     const secAuth = getAuth(secApp);
     const cred = await createUserWithEmailAndPassword(secAuth, email, senha);
     const uid = cred.user.uid;
+    if (aoCriar) {
+      try {
+        await aoCriar(uid);
+      } catch (e) {
+        try { await deleteUser(cred.user); }
+        catch (e2) { console.error("Não consegui remover a conta criada:", e2); }
+        throw e;
+      }
+    }
     await signOut(secAuth);
     return uid;
   } finally {

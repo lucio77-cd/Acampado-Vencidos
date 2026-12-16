@@ -42,8 +42,8 @@
 
   <script type="module">
     import {
-      db, exigirPerfil, sair, criarUsuarioAuth, emailDoCodigo, doc, setDoc,
-      updateDoc, collection, onSnapshot, serverTimestamp
+      db, exigirPerfil, sair, criarUsuarioAuth, emailDoCodigo, doc, writeBatch,
+      collection, onSnapshot, serverTimestamp
     } from "./js/firebase.js";
     import {
       $, esc, gerarCodigo, formatarCodigo, copiarTexto, toast,
@@ -61,22 +61,39 @@
     let setores = [];
     let codigoMostrado = "";
 
-    async function criarSetor(nome) {
+    // Cria o setor (conta + perfil + registro do setor). Os documentos vão num único lote: ou
+    // grava tudo ou nada, e se a gravação falhar a conta recém-criada é apagada.
+    // Com "antigo" (troca de código), o setor antigo é desativado no mesmo lote: não há como o código
+    // novo existir com o antigo ainda ativo. O código antigo é apagado e o setor fica marcado como
+    // substituído, sem botão de reativar.
+    async function criarSetor(nome, antigo = null) {
       const codigo = gerarCodigo(8);
-      const uid = await criarUsuarioAuth(emailDoCodigo(codigo), codigo);
-      await setDoc(doc(db, "usuarios", uid), {
-        tipo: "setor", mercadoId: M, setorNome: nome, ativo: true,
-        criadoEm: serverTimestamp()
-      });
-      await setDoc(doc(db, "mercados", M, "setores", uid), {
-        nome, codigo, ativo: true, criadoEm: serverTimestamp()
+      await criarUsuarioAuth(emailDoCodigo(codigo), codigo, async (uid) => {
+        const lote = writeBatch(db);
+        lote.set(doc(db, "usuarios", uid), {
+          tipo: "setor", mercadoId: M, setorNome: nome, ativo: true,
+          criadoEm: serverTimestamp()
+        });
+        lote.set(doc(db, "mercados", M, "setores", uid), {
+          nome, codigo, ativo: true, criadoEm: serverTimestamp()
+        });
+        if (antigo) {
+          lote.update(doc(db, "usuarios", antigo.id), { ativo: false });
+          lote.update(doc(db, "mercados", M, "setores", antigo.id), {
+            ativo: false, substituidoPor: uid, codigo: ""
+          });
+        }
+        await lote.commit();
       });
       return codigo;
     }
 
+    // Os dois documentos mudam juntos (senão a lista pode mostrar "Ativo" para um setor sem acesso).
     async function alterarAtivo(uid, ativo) {
-      await updateDoc(doc(db, "usuarios", uid), { ativo });
-      await updateDoc(doc(db, "mercados", M, "setores", uid), { ativo });
+      const lote = writeBatch(db);
+      lote.update(doc(db, "usuarios", uid), { ativo });
+      lote.update(doc(db, "mercados", M, "setores", uid), { ativo });
+      await lote.commit();
     }
 
     function mostrarCodigo(nome, codigo) {
@@ -117,7 +134,18 @@
         lista.innerHTML = '<div class="vazio">Nenhum setor ainda. Crie o primeiro acima.</div>';
         return;
       }
-      lista.innerHTML = setores.map((s) => `
+      lista.innerHTML = setores.map((s) => {
+        if (s.substituidoPor) {
+          return `
+        <div class="linha-setor">
+          <div>
+            <strong>${esc(s.nome)}</strong>
+            <span class="selo retirado">Código substituído</span>
+            <div class="meta">Este código foi trocado por um novo e não funciona mais.</div>
+          </div>
+        </div>`;
+        }
+        return `
         <div class="linha-setor">
           <div>
             <strong>${esc(s.nome)}</strong>
@@ -125,13 +153,14 @@
             <div class="meta">Código: <b class="mono">${esc(formatarCodigo(s.codigo))}</b></div>
           </div>
           <div class="acoes">
-            <button type="button" class="btn sec pequeno" data-acao="copiar" data-id="${s.id}">Copiar código</button>
+            <button type="button" class="btn sec pequeno" data-acao="copiar" data-id="${esc(s.id)}">Copiar código</button>
             ${s.ativo
-              ? `<button type="button" class="btn sec pequeno" data-acao="novo" data-id="${s.id}">Novo código</button>
-                 <button type="button" class="btn perigo pequeno" data-acao="desativar" data-id="${s.id}">Desativar</button>`
-              : `<button type="button" class="btn sec pequeno" data-acao="ativar" data-id="${s.id}">Reativar</button>`}
+              ? `<button type="button" class="btn sec pequeno" data-acao="novo" data-id="${esc(s.id)}">Novo código</button>
+                 <button type="button" class="btn perigo pequeno" data-acao="desativar" data-id="${esc(s.id)}">Desativar</button>`
+              : `<button type="button" class="btn sec pequeno" data-acao="ativar" data-id="${esc(s.id)}">Reativar</button>`}
           </div>
-        </div>`).join("");
+        </div>`;
+      }).join("");
     }
 
     $("#lista").addEventListener("click", async (ev) => {
@@ -153,8 +182,7 @@
           toast("Setor reativado");
         } else if (acao === "novo") {
           if (!confirm(`Gerar novo código para ${s.nome}? O código antigo deixa de funcionar e o setor começa com a lista de lançamentos vazia na tela dele.`)) return;
-          const codigo = await criarSetor(s.nome);
-          await alterarAtivo(s.id, false);
+          const codigo = await criarSetor(s.nome, s);
           mostrarCodigo(s.nome, codigo);
         }
       } catch (e) {
@@ -169,8 +197,10 @@
       collection(db, "mercados", M, "setores"),
       (snap) => {
         setores = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        // Ativos primeiro, depois desativados, e por último os códigos substituídos
+        const ordem = (s) => (s.ativo === true ? 0 : s.substituidoPor ? 2 : 1);
         setores.sort((a, b) =>
-          (b.ativo === true) - (a.ativo === true) || String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+          ordem(a) - ordem(b) || String(a.nome).localeCompare(String(b.nome), "pt-BR"));
         desenhar();
       },
       (e) => { console.error(e); erro(mensagemErro(e)); }
