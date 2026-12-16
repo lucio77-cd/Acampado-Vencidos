@@ -7,7 +7,8 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection,
-  query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp, writeBatch
+  query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp, writeBatch,
+  getCountFromServer
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 export const firebaseConfig = {
@@ -26,7 +27,8 @@ export const db = getFirestore(app);
 export {
   onAuthStateChanged, signInWithEmailAndPassword, signOut,
   doc, getDoc, setDoc, updateDoc, deleteDoc, collection,
-  query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp, writeBatch
+  query, where, orderBy, limit, getDocs, onSnapshot, serverTimestamp, writeBatch,
+  getCountFromServer
 };
 
 // Cada setor entra só com um código. Por trás, o código vira e-mail + senha.

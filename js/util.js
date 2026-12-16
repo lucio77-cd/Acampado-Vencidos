@@ -7,9 +7,19 @@ export function esc(texto) {
 }
 
 // ---------- Datas (sempre no horário local, formato AAAA-MM-DD) ----------
-export function hojeISO() {
-  const d = new Date();
+function paraISO(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export function hojeISO() {
+  return paraISO(new Date());
+}
+
+// Hoje mais N dias (negativo volta no tempo), no mesmo formato.
+export function dataMaisDiasISO(dias) {
+  const d = new Date();
+  d.setDate(d.getDate() + dias);
+  return paraISO(d);
 }
 
 function paraData(iso) {

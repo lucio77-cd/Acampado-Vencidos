@@ -34,10 +34,10 @@
   <script type="module">
     import {
       db, exigirPerfil, sair, doc, getDoc, updateDoc, collection,
-      query, where, orderBy, limit, onSnapshot, serverTimestamp
+      query, where, orderBy, limit, onSnapshot, serverTimestamp, getCountFromServer
     } from "./js/firebase.js";
     import {
-      $, esc, diasRestantes, formatarData, nivelUrgencia,
+      $, esc, hojeISO, dataMaisDiasISO, diasRestantes, formatarData, nivelUrgencia,
       ROTULO_STATUS, ROTULO_URGENCIA, toast, mensagemErro, montarMenuGerente
     } from "./js/util.js";
 
@@ -54,6 +54,17 @@
 
     let pendentes = [];
     let recentes = [];
+
+    // Pendentes: o servidor só manda o que vence dentro do prazo de alerta (ou já venceu), no máximo
+    // LIMITE_PENDENTES. O que ficou fora vira só uma contagem. Precisa de um índice composto
+    // (status + validade); sem ele, volta para a consulta antiga, que traz todos os pendentes.
+    const LIMITE_PENDENTES = 500;
+    let modoServidor = true;
+    let foraDoPrazo = null;   // pendentes além do prazo de alerta (só no modo servidor)
+    let truncado = false;     // a consulta bateu no limite
+    let cancelarPendentes = null;
+    let diaDaConsulta = "";
+
     let aba = "decisao";
     let filtroNivel = "todos";
     let filtroSetor = "";
@@ -105,7 +116,9 @@
           return { ...l, dias, nivel: nivelUrgencia(dias, cfg) };
         });
       const visiveis = base.filter((l) => l.dias <= cfg.diasAtencao);
-      const fora = base.length - visiveis.length;
+      // No modo servidor a contagem vem de uma consulta à parte e não respeita o filtro de setor.
+      const fora = modoServidor ? (foraDoPrazo ?? 0) : base.length - visiveis.length;
+      const foraGlobal = modoServidor && !!filtroSetor;
 
       const cont = { vencido: 0, critico: 0, atencao: 0 };
       visiveis.forEach((l) => { cont[l.nivel]++; });
@@ -125,11 +138,11 @@
       $("#aba-tratados").classList.toggle("ativa", aba === "tratados");
 
       const alvo = $("#conteudo-lista");
-      if (aba === "decisao") alvo.innerHTML = htmlDecisao(visiveis, fora);
+      if (aba === "decisao") alvo.innerHTML = htmlDecisao(visiveis, fora, foraGlobal);
       else alvo.innerHTML = htmlTratados();
     }
 
-    function htmlDecisao(visiveis, fora) {
+    function htmlDecisao(visiveis, fora, foraGlobal) {
       const blocos = [
         ["vencido", "Vencidos: retirar da venda"],
         ["critico", "Críticos"],
@@ -164,7 +177,10 @@
         html = '<div class="vazio">Nenhum produto pendente dentro do prazo de alerta.</div>';
       }
       if (fora > 0) {
-        html += `<p class="meta">${fora} ${fora === 1 ? "produto pendente fora" : "produtos pendentes fora"} do prazo de alerta (vencem em mais de ${cfg.diasAtencao} dias).</p>`;
+        html += `<p class="meta">${fora} ${fora === 1 ? "produto pendente fora" : "produtos pendentes fora"} do prazo de alerta (vencem em mais de ${cfg.diasAtencao} dias)${foraGlobal ? ", somando todos os setores" : ""}.</p>`;
+      }
+      if (truncado) {
+        html += `<p class="meta">A lista mostra só os ${LIMITE_PENDENTES} pendentes de validade mais recente. Os vencidos há mais tempo aparecem quando você tratar os demais.</p>`;
       }
       return html;
     }
@@ -236,14 +252,64 @@
     // ---------- dados em tempo real ----------
     const col = collection(db, "mercados", M, "lancamentos");
 
-    onSnapshot(
-      query(col, where("status", "==", "pendente")),
-      (snap) => {
-        pendentes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const limiteAlertaISO = () => dataMaisDiasISO(cfg.diasAtencao);
+
+    function assinarPendentes() {
+      if (cancelarPendentes) cancelarPendentes();
+      diaDaConsulta = hojeISO();
+      const consulta = modoServidor
+        ? query(col, where("status", "==", "pendente"), where("validade", "<=", limiteAlertaISO()),
+                orderBy("validade", "desc"), limit(LIMITE_PENDENTES))
+        : query(col, where("status", "==", "pendente"));
+      cancelarPendentes = onSnapshot(
+        consulta,
+        (snap) => {
+          pendentes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          truncado = modoServidor && snap.size >= LIMITE_PENDENTES;
+          desenhar();
+          atualizarForaDoPrazo();
+        },
+        (e) => {
+          if (modoServidor && e && e.code === "failed-precondition") {
+            console.warn("Falta o índice dos pendentes (status + validade). Link para criar:", e.message);
+            modoServidor = false;
+            foraDoPrazo = null;
+            truncado = false;
+            assinarPendentes();
+          } else {
+            erroSnap(e);
+          }
+        }
+      );
+    }
+
+    // Quantos pendentes vencem depois do prazo de alerta: contagem no servidor, sem baixar os documentos.
+    async function atualizarForaDoPrazo() {
+      if (!modoServidor) return;
+      try {
+        const r = await getCountFromServer(
+          query(col, where("status", "==", "pendente"), where("validade", ">", limiteAlertaISO()))
+        );
+        foraDoPrazo = r.data().count;
         desenhar();
-      },
-      erroSnap
-    );
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    assinarPendentes();
+
+    // A cada 2 minutos, com a tela aberta: se virou o dia, a janela de alerta mudou e a consulta é refeita;
+    // senão, atualiza a contagem dos pendentes fora do prazo (eles não passam pela consulta acima).
+    setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      if (hojeISO() !== diaDaConsulta) {
+        if (modoServidor) assinarPendentes();
+        else { diaDaConsulta = hojeISO(); desenhar(); }
+      } else {
+        atualizarForaDoPrazo();
+      }
+    }, 120000);
 
     // Tratados: só o que já foi decidido, para novos lançamentos não empurrarem as decisões para fora
     // dos 60 itens. Precisa de um índice composto (status + atualizadoEm). Se ele ainda não existir,
