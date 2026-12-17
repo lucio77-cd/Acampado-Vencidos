@@ -28,21 +28,22 @@ function iconeApple() {
     const c = document.createElement("canvas");
     c.width = c.height = 180;
     const x = c.getContext("2d");
-    x.fillStyle = COR;
+    x.fillStyle = "#ffffff";
     x.fillRect(0, 0, 180, 180);
     x.scale(180 / 512, 180 / 512);
 
-    // Mesmo desenho de icons/icon.svg: tenda vermelha e A branco
+    // Mesmo desenho de icons/icon.svg: tenda vermelha e A azul sobre fundo branco
     x.save();
-    x.translate(44, 70);
-    x.scale(1.5, 1.5);
+    x.translate(104, 52);
+    x.scale(1.6, 1.6);
     x.fillStyle = "#e53935";
-    x.fill(new Path2D("M72 6 C70 90 40 170 6 228 C50 205 100 130 100 60 Z"));
+    x.fill(new Path2D("M74 0 C60 92 30 168 0 226 C46 200 84 136 94 70 Z"));
+    x.fill(new Path2D("M76 0 C90 90 130 170 190 232 C140 206 100 140 86 72 Z"));
     x.restore();
     x.save();
-    x.translate(190, 104);
-    x.scale(1.3, 1.5);
-    x.fillStyle = "#ffffff";
+    x.translate(176, 196);
+    x.scale(1.05, 1.0);
+    x.fillStyle = "#3d4096";
     x.fill(new Path2D("M0 200 L34 0 H62 L96 200 H64 L58 150 H38 L32 200 Z M43 112 H53 L48 62 Z"), "evenodd");
     x.restore();
 
