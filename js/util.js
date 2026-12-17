@@ -44,6 +44,13 @@ export function dataValidaISO(iso) {
   return dt.getFullYear() === a && dt.getMonth() === m - 1 && dt.getDate() === d;
 }
 
+// Identificador do produto a partir do nome: sem acento, minúsculo, só letras, números e "-".
+// "Iogurte  Natural 170g" e "iogurte natural 170 g" não são iguais; o aviso de duplicado cobre o mesmo texto.
+export function chaveProduto(nome) {
+  return String(nome || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
+}
+
 // ---------- Urgência e status ----------
 export function nivelUrgencia(dias, cfg) {
   if (dias < 0) return "vencido";

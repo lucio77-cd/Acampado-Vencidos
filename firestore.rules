@@ -32,12 +32,13 @@ service cloud.firestore {
 
     // Validação dos campos de um novo lançamento (os limites do app, agora também no servidor)
     function lancamentoValido(d) {
-      return d.keys().hasOnly(['codigoBarras', 'produtoNome', 'validade', 'lote', 'quantidade',
+      return d.keys().hasOnly(['chave', 'produtoNome', 'validade', 'quantidade', 'responsavel', 'lojaNome',
                                'setorUid', 'setorNome', 'status', 'diaCriacao', 'criadoEm', 'atualizadoEm'])
-        && d.codigoBarras is string && d.codigoBarras.size() >= 6 && d.codigoBarras.size() <= 48
+        && d.chave is string && d.chave.matches('^[a-z0-9-]{2,40}$')
         && d.produtoNome is string && d.produtoNome.size() >= 2 && d.produtoNome.size() <= 80
         && d.validade is string && d.validade.matches('^\\d{4}-\\d{2}-\\d{2}$')
-        && d.lote is string && d.lote.size() <= 30
+        && d.responsavel is string && d.responsavel.size() >= 2 && d.responsavel.size() <= 40
+        && d.lojaNome is string && d.lojaNome.size() <= 80
         && d.quantidade is int && d.quantidade >= 1 && d.quantidade <= 9999
         && d.setorNome is string && d.setorNome == perfil().setorNome
         && d.diaCriacao is string && d.diaCriacao.matches('^\\d{4}-\\d{2}-\\d{2}$')
@@ -101,7 +102,7 @@ service cloud.firestore {
                       && request.resource.data.status == 'pendente'
                       && lancamentoValido(request.resource.data)
                       && l == request.resource.data.setorUid + '_'
-                              + request.resource.data.codigoBarras + '_'
+                              + request.resource.data.chave + '_'
                               + request.resource.data.validade;
 
         allow update: if (ehGerente(m)

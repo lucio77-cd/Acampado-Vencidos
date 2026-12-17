@@ -59,7 +59,7 @@ function desenhar() {
             <span class="selo ${nivel}">${ROTULO_URGENCIA[nivel]}</span>
             ${l.lote ? " • lote " + esc(l.lote) : ""}
           </div>
-          <div class="meta">Lançado em ${hora}</div>
+          <div class="meta">Lançado em ${hora}${l.responsavel ? " por " + esc(l.responsavel) : ""}</div>
         </div>
         ${pendente ? `
           <div class="acoes">

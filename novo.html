@@ -14,66 +14,35 @@
 
   <main class="conteudo estreito">
 
-    <!-- Passo 1: código de barras -->
-    <section class="card" id="card-codigo">
-      <div class="passo"><span class="n">1</span><h2>Código de barras</h2></div>
+    <section class="card" id="card-dados">
+      <h2>Dados do lançamento</h2>
 
-      <div class="scanner oculto" id="area-scanner">
-        <video id="video" playsinline muted></video>
-        <div class="mira"></div>
+      <div class="auto-info" aria-label="Preenchido automaticamente">
+        <div><span>Loja</span><b id="auto-loja">...</b></div>
+        <div><span>Setor</span><b id="auto-setor">...</b></div>
+        <div><span>Horário</span><b id="auto-hora">...</b></div>
       </div>
-
-      <div class="acoes" style="margin:10px 0">
-        <button type="button" class="btn grande" id="btn-ler">Ler código de barras</button>
-        <button type="button" class="btn sec grande oculto" id="btn-parar">Cancelar leitura</button>
-      </div>
+      <p class="meta">Loja, setor e horário são registrados automaticamente.</p>
 
       <div class="campo">
-        <label for="codigo-manual">Ou digite o código</label>
-        <input id="codigo-manual" type="text" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="Ex.: 7891234567895">
+        <label for="responsavel">Quem está salvando</label>
+        <input id="responsavel" type="text" maxlength="40" autocomplete="name" placeholder="Seu nome">
       </div>
-      <button type="button" class="btn sec" id="btn-usar">Usar este código</button>
-
-      <div id="msg-codigo" class="msg erro oculto"></div>
-      <div id="codigo-ok" class="msg ok oculto"></div>
-    </section>
-
-    <!-- Passo 2: dados do produto -->
-    <section class="card oculto" id="card-dados">
-      <div class="passo"><span class="n">2</span><h2>Produto e validade</h2></div>
-
-      <div id="info-produto" class="msg info"></div>
-
       <div class="campo">
-        <label for="nome">Nome do produto</label>
-        <input id="nome" type="text" maxlength="80" autocomplete="off">
+        <label for="data-lanc">Data</label>
+        <input id="data-lanc" type="date">
       </div>
-      <p id="historico" class="meta"></p>
-
-      <button type="button" class="btn sec grande" id="btn-foto">Fotografar validade e lote</button>
-      <input type="file" id="foto" accept="image/*" capture="environment" class="oculto">
-      <p class="meta">A foto não é salva. Ela é usada só para ler o texto e depois é descartada.</p>
-
-      <div id="ocr-status" class="oculto">
-        <div class="progresso"><div id="barra"></div></div>
-        <div class="meta" id="ocr-texto">Preparando...</div>
-      </div>
-      <div id="ocr-msg" class="msg aviso oculto"></div>
-      <details id="ocr-bruto" class="oculto" style="margin-bottom:12px">
-        <summary class="meta">Ver texto lido</summary>
-        <pre id="ocr-pre" style="white-space:pre-wrap;font-size:.8rem"></pre>
-      </details>
-
       <div class="campo">
-        <label for="validade">Data de validade</label>
+        <label for="nome">Produto</label>
+        <input id="nome" type="text" maxlength="80" autocomplete="off" list="sugestoes" placeholder="Ex.: Iogurte natural 170 g">
+        <datalist id="sugestoes"></datalist>
+      </div>
+      <div class="campo">
+        <label for="validade">Vencimento</label>
         <input id="validade" type="date">
       </div>
       <div class="campo">
-        <label for="lote">Lote (se tiver)</label>
-        <input id="lote" type="text" maxlength="30" autocomplete="off">
-      </div>
-      <div class="campo">
-        <label for="quantidade">Quantidade contada</label>
+        <label for="quantidade">Quantidade</label>
         <input id="quantidade" type="number" inputmode="numeric" min="1" max="9999">
       </div>
 
@@ -83,11 +52,10 @@
       <button type="button" class="btn grande" id="btn-salvar">Salvar lançamento</button>
     </section>
 
-    <!-- Sucesso -->
     <section class="card oculto" id="card-sucesso">
       <h2>Pronto!</h2>
       <div id="texto-sucesso" class="msg ok"></div>
-      <a class="btn grande" href="novo.html">Lançar outro produto</a>
+      <button type="button" class="btn grande" id="btn-outro">Lançar outro produto</button>
       <a class="btn sec grande" href="setor.html" style="margin-top:10px">Ver lista do setor</a>
     </section>
   </main>

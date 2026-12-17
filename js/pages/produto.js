@@ -45,7 +45,8 @@ function desenhar() {
     : dias === 0 ? "vence hoje"
     : `vence em ${dias} ${dias === 1 ? "dia" : "dias"}`;
   const cor = corValida(cores[l.setorNome]) ? cores[l.setorNome] : corPadraoSetor(l.setorNome);
-  const criado = l.criadoEm && l.criadoEm.toDate ? l.criadoEm.toDate().toLocaleDateString("pt-BR") : "";
+  const criado = l.criadoEm && l.criadoEm.toDate
+    ? l.criadoEm.toDate().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
 
   const botoes = l.status === "pendente"
     ? `<button type="button" class="btn promo" data-acao="promocao">Em promoção</button>
@@ -63,9 +64,11 @@ function desenhar() {
       <div><dt>Validade</dt><dd>${esc(formatarData(l.validade))}<br><span class="meta">${esc(textoDias)}</span></dd></div>
       <div><dt>Setor</dt><dd><i class="ponto" style="background:${cor}"></i>${esc(l.setorNome)}</dd></div>
       <div><dt>Quantidade</dt><dd>${esc(l.quantidade)} un.</dd></div>
-      <div><dt>Lote</dt><dd>${esc(l.lote || "—")}</dd></div>
-      <div><dt>Código de barras</dt><dd class="mono">${esc(l.codigoBarras || "—")}</dd></div>
+      <div><dt>Lançado por</dt><dd>${esc(l.responsavel || "—")}</dd></div>
       <div><dt>Lançado em</dt><dd>${esc(criado || "—")}</dd></div>
+      <div><dt>Loja</dt><dd>${esc(l.lojaNome || "—")}</dd></div>
+      ${l.lote ? `<div><dt>Lote</dt><dd>${esc(l.lote)}</dd></div>` : ""}
+      ${l.codigoBarras ? `<div><dt>Código de barras</dt><dd class="mono">${esc(l.codigoBarras)}</dd></div>` : ""}
     </dl>
     <h2>Decisão</h2>
     <div class="decisao">${botoes}</div>`;
