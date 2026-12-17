@@ -48,6 +48,7 @@ O setor lança o que está vencendo, o gerente vê tudo numa tela só e decide o
 ├── manifest.webmanifest  Dados do app instalável
 ├── sw.js                 Service worker (rede primeiro, cópia local como reserva)
 ├── icons/
+│   ├── logo.svg          Logo do Acampado Supermercados desenhado em SVG (topo das telas e login)
 │   ├── icon.svg
 │   └── icon-maskable.svg
 ├── firestore.rules       Regras de segurança (copiar para o console do Firebase)
@@ -107,6 +108,10 @@ pendente ──► em promoção ──► retirado
 
 Urgência (calculada pelos dias restantes e pelos prazos da configuração, padrão 7 e 3 dias):
 vencido (menos de 0), crítico (até o prazo crítico), atenção (até o prazo de atenção).
+
+## Visual
+
+As cores vêm do logo: azul `#3d4096` (principal) e vermelho `#e53935` (detalhes e botão de promoção). As variáveis ficam no começo de `css/estilo.css`. O logo é um SVG feito à mão (`icons/logo.svg`), sem imagem externa, e os ícones do app usam a mesma tenda e o A.
 
 ## Calendário de vencimentos e cores dos setores
 

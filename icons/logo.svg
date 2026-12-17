@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 290" role="img" aria-label="Acampado Supermercados">
+  <path fill="#e53935" d="M72 6 C70 90 40 170 6 228 C50 205 100 130 100 60 Z"/>
+  <path fill="#e53935" d="M72 6 C78 80 100 160 168 248 C128 222 92 150 78 60 Z"/>
+  <g fill="#3d4096">
+    <path transform="translate(150 10)" fill-rule="evenodd" d="M0 200 L34 0 H62 L96 200 H64 L58 150 H38 L32 200 Z M43 112 H53 L48 62 Z"/>
+    <path transform="translate(264 10)" fill-rule="evenodd" d="M24 0 H72 Q96 0 96 24 V64 H64 V44 Q64 34 54 34 H42 Q32 34 32 44 V156 Q32 166 42 166 H54 Q64 166 64 156 V136 H96 V176 Q96 200 72 200 H24 Q0 200 0 176 V24 Q0 0 24 0 Z"/>
+    <path transform="translate(378 10)" fill-rule="evenodd" d="M0 200 L34 0 H62 L96 200 H64 L58 150 H38 L32 200 Z M43 112 H53 L48 62 Z"/>
+    <path transform="translate(492 10)" fill-rule="evenodd" d="M0 0 H32 L48 74 L64 0 H96 V200 H66 V92 L56 150 H40 L30 92 V200 H0 Z"/>
+    <path transform="translate(606 10)" fill-rule="evenodd" d="M0 0 H72 Q96 0 96 24 V120 Q96 144 72 144 H32 V200 H0 Z M32 34 V110 H58 Q64 110 64 104 V40 Q64 34 58 34 Z"/>
+    <path transform="translate(720 10)" fill-rule="evenodd" d="M0 200 L34 0 H62 L96 200 H64 L58 150 H38 L32 200 Z M43 112 H53 L48 62 Z"/>
+    <path transform="translate(834 10)" fill-rule="evenodd" d="M0 0 H62 Q96 0 96 34 V166 Q96 200 62 200 H0 Z M32 34 V166 H54 Q64 166 64 156 V44 Q64 34 54 34 Z"/>
+    <path transform="translate(948 10)" fill-rule="evenodd" d="M28 0 H68 Q96 0 96 28 V172 Q96 200 68 200 H28 Q0 200 0 172 V28 Q0 0 28 0 Z M42 34 Q32 34 32 44 V156 Q32 166 42 166 H54 Q64 166 64 156 V44 Q64 34 54 34 Z"/>
+  </g>
+  <text x="290" y="268" fill="#e53935" font-family="'Helvetica Neue', Arial, sans-serif" font-size="54" font-weight="300" textLength="754" lengthAdjust="spacing">SUPERMERCADOS</text>
+</svg>

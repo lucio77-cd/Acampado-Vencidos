@@ -1,5 +1,5 @@
 // Torna o site um app instalável (PWA). É carregado por js/firebase.js em todas as páginas.
-const COR = "#1b6b3a";
+const COR = "#3d4096";
 
 function meta(nome, conteudo) {
   if (document.querySelector(`meta[name="${nome}"]`)) return;
@@ -23,16 +23,6 @@ meta("apple-mobile-web-app-title", "Vencimentos");
 meta("apple-mobile-web-app-status-bar-style", "default");
 
 // ---------- 2) Ícone para iPhone (desenhado por código) ----------
-function caminho(x, px, py, w, h, r) {
-  x.beginPath();
-  x.moveTo(px + r, py);
-  x.arcTo(px + w, py, px + w, py + h, r);
-  x.arcTo(px + w, py + h, px, py + h, r);
-  x.arcTo(px, py + h, px, py, r);
-  x.arcTo(px, py, px + w, py, r);
-  x.closePath();
-}
-
 function iconeApple() {
   try {
     const c = document.createElement("canvas");
@@ -42,30 +32,19 @@ function iconeApple() {
     x.fillRect(0, 0, 180, 180);
     x.scale(180 / 512, 180 / 512);
 
+    // Mesmo desenho de icons/icon.svg: tenda vermelha e A branco
+    x.save();
+    x.translate(44, 70);
+    x.scale(1.5, 1.5);
+    x.fillStyle = "#e53935";
+    x.fill(new Path2D("M72 6 C70 90 40 170 6 228 C50 205 100 130 100 60 Z"));
+    x.restore();
+    x.save();
+    x.translate(190, 104);
+    x.scale(1.3, 1.5);
     x.fillStyle = "#ffffff";
-    caminho(x, 96, 120, 320, 288, 36);
-    x.fill();
-
-    x.fillStyle = "#e8590c";
-    caminho(x, 96, 120, 320, 84, 36);
-    x.fill();
-    x.fillRect(96, 168, 320, 36);
-
-    x.fillStyle = "#ffffff";
-    caminho(x, 160, 84, 28, 68, 14);
-    x.fill();
-    caminho(x, 324, 84, 28, 68, 14);
-    x.fill();
-
-    x.strokeStyle = COR;
-    x.lineWidth = 36;
-    x.lineCap = "round";
-    x.lineJoin = "round";
-    x.beginPath();
-    x.moveTo(176, 318);
-    x.lineTo(226, 368);
-    x.lineTo(338, 248);
-    x.stroke();
+    x.fill(new Path2D("M0 200 L34 0 H62 L96 200 H64 L58 150 H38 L32 200 Z M43 112 H53 L48 62 Z"), "evenodd");
+    x.restore();
 
     document.querySelectorAll('link[rel="apple-touch-icon"]').forEach((e) => e.remove());
     const l = document.createElement("link");

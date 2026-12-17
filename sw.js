@@ -11,7 +11,8 @@ const BASICOS = [
   "js/pwa.js",
   "js/pages/index.js",
   "manifest.webmanifest",
-  "icons/icon.svg"
+  "icons/icon.svg",
+  "icons/logo.svg"
 ];
 
 self.addEventListener("install", (evento) => {

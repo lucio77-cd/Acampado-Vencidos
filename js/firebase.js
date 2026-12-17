@@ -64,7 +64,7 @@ function telaSemConexao() {
   b.textContent = "Tentar de novo";
   b.style.cssText =
     "font:inherit;font-weight:700;border:0;border-radius:12px;padding:14px 22px;" +
-    "background:#1b6b3a;color:#fff;cursor:pointer";
+    "background:#3d4096;color:#fff;cursor:pointer";
   b.addEventListener("click", () => location.reload());
   d.appendChild(b);
   document.body.appendChild(d);
