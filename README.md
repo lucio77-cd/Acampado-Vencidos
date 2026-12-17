@@ -119,6 +119,13 @@ No topo do dashboard, a **visão panorâmica do vencimento** responde: *o que ve
 - Tocar num dia abre a lista de produtos; tocar num produto abre a página dele (`produto.html`), onde o gerente decide. O botão "Voltar ao calendário" volta para o mesmo dia (o dia fica no endereço, `#AAAA-MM-DD`).
 - O filtro de setor do dashboard também vale para o calendário. A proporção é pelo número de produtos (lançamentos), não pela quantidade de unidades.
 
+## Ciência do gerente
+
+O app não sabe se o produto foi vendido: ele serve para o gerente acompanhar o que está perto de vencer e decidir colocar em promoção no sistema. Por isso cada produto tem um botão **✔ Estou ciente** (na lista do dashboard e na página do produto), que grava `cienteEm` e `cienteUid` no lançamento (o horário vem do servidor).
+- O cartão **Sem ciência** do dashboard conta e filtra o que o gerente ainda não confirmou. No calendário, um ponto vermelho no quadrado do dia avisa que há produto sem ciência, e a lista do dia marca esses produtos.
+- Decidir (em promoção ou retirado) também conta como ciência.
+- Desfazer a decisão não apaga a ciência.
+
 ## Desafios e decisões
 
 **Cadastro manual, sem foto nem código de barras.** Padaria, açougue e hortifruti nem sempre têm código de barras, e a leitura da foto errava com impressão apagada. Decisão: tudo é digitado, e o produto é identificado pelo nome (sem acento e em minúsculas). "Iogurte Natural" e "iogurte  natural" contam como o mesmo; grafias diferentes viram produtos diferentes. As sugestões de nome ajudam a manter a mesma grafia. Sem bibliotecas externas, a página também ficou mais leve e a política de segurança mais restrita.

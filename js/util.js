@@ -72,6 +72,12 @@ export const ROTULO_URGENCIA = {
   ok: "No prazo"
 };
 
+// Data e hora de um Timestamp do Firestore (ou vazio, se ainda não chegou do servidor).
+export const formatarDataHora = (ts) =>
+  ts && ts.toDate
+    ? ts.toDate().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })
+    : "";
+
 // ---------- Cor do setor ----------
 // Todas escuras o bastante para texto branco por cima.
 export const PALETA_SETORES = [

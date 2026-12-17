@@ -3,10 +3,10 @@ import {
 } from "../firebase.js";
 import {
   $, esc, hojeISO, diasRestantes, formatarData, nivelUrgencia, dataValidaISO,
-  ROTULO_STATUS, ROTULO_URGENCIA, toast, mensagemErro, montarMenuGerente, mapaCoresPorNome, corValida, corPadraoSetor
+  ROTULO_STATUS, ROTULO_URGENCIA, toast, mensagemErro, montarMenuGerente, mapaCoresPorNome, corValida, corPadraoSetor, formatarDataHora
 } from "../util.js";
 
-const { perfil } = await exigirPerfil("gerente");
+const { user, perfil } = await exigirPerfil("gerente");
 const M = perfil.mercadoId;
 montarMenuGerente("dashboard", sair);
 
@@ -60,6 +60,13 @@ function desenhar() {
     <h2 class="produto-nome">${esc(l.produtoNome)}</h2>
     <span class="selo ${esc(l.status)}">${esc(ROTULO_STATUS[l.status] || l.status)}</span>
     ${l.status === "pendente" && dias !== null ? `<span class="selo ${nivel}">${ROTULO_URGENCIA[nivel]}</span>` : ""}
+    ${l.cienteEm
+      ? `<div class="ciencia ok">✔ Ciente em ${esc(formatarDataHora(l.cienteEm))}</div>`
+      : l.status === "pendente"
+      ? `<div class="ciencia falta"><b>Você ainda não confirmou que viu este produto.</b>
+           ${dias !== null ? `Ele ${esc(textoDias)}.` : ""}
+           <button type="button" class="btn grande" data-acao="ciente">✔ Estou ciente</button></div>`
+      : ""}
     <dl class="ficha">
       <div><dt>Validade</dt><dd>${esc(formatarData(l.validade))}<br><span class="meta">${esc(textoDias)}</span></dd></div>
       <div><dt>Setor</dt><dd><i class="ponto" style="background:${cor}"></i>${esc(l.setorNome)}</dd></div>
@@ -82,11 +89,15 @@ function desenhar() {
 alvo.addEventListener("click", async (ev) => {
   const b = ev.target.closest("button[data-acao]");
   if (!b) return;
-  const status = b.dataset.acao;
+  const acao = b.dataset.acao;
+  const status = acao === "ciente" ? atual.status : acao;
+  // Decidir também conta como ciência: quem decidiu, viu.
+  const ciencia = !atual.cienteEm && acao !== "pendente" ? { cienteEm: serverTimestamp(), cienteUid: user.uid } : {};
   alvo.querySelectorAll("button").forEach((x) => { x.disabled = true; });
   try {
-    await updateDoc(doc(db, "mercados", M, "lancamentos", id), { status, atualizadoEm: serverTimestamp() });
-    toast(status === "promocao" ? "Marcado em promoção"
+    await updateDoc(doc(db, "mercados", M, "lancamentos", id), { status, ...ciencia, atualizadoEm: serverTimestamp() });
+    toast(acao === "ciente" ? "Ciência confirmada"
+        : status === "promocao" ? "Marcado em promoção"
         : status === "retirado" ? "Marcado como retirado"
         : "Voltou para pendente");
   } catch (e) {

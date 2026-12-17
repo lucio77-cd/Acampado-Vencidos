@@ -79,8 +79,15 @@ function bandas(props) {
   ).join("");
 }
 
+const semCiencia = (itens) => itens.filter((l) => !l.cienteEm).length;
+
+// Ponto vermelho no quadrado: ainda há produto que o gerente não confirmou que viu.
+const pontoCiencia = (itens) =>
+  semCiencia(itens) ? '<span class="ponto-ciencia" title="Há produto sem ciência"></span>' : "";
+
 function rotuloAria(titulo, itens, props) {
-  return `${titulo}: ${rotuloProdutos(itens.length)}. ` +
+  const sem = semCiencia(itens);
+  return `${titulo}: ${rotuloProdutos(itens.length)}${sem ? `, ${sem} sem ciência` : ""}. ` +
     props.map((p) => `${p.setor} ${p.pct}%`).join(", ");
 }
 
@@ -93,7 +100,7 @@ export function htmlCalendario(grupos, mapaCores, { selecionado = "", hoje = hoj
     const props = proporcoes(atrasados, mapaCores);
     html += `<button type="button" class="dia atrasados ${selecionado === ATRASADOS ? "sel" : ""}" data-dia="${ATRASADOS}"
         aria-label="${esc(rotuloAria("Já vencidos", atrasados, props))}">
-        <span class="num-dia">Vencidos</span><span class="qtd-dia">${atrasados.length}</span>
+        <span class="num-dia">Vencidos</span><span class="qtd-dia">${atrasados.length}</span>${pontoCiencia(atrasados)}
         <span class="bandas">${bandas(props)}</span></button>`;
   }
 
@@ -112,7 +119,7 @@ export function htmlCalendario(grupos, mapaCores, { selecionado = "", hoje = hoj
     }
     const props = proporcoes(itens, mapaCores);
     html += `<button type="button" class="${cls}" data-dia="${iso}" aria-label="${esc(rotuloAria(tituloDia(iso), itens, props))}">
-        <span class="num-dia">${rotuloDia}</span><span class="qtd-dia">${itens.length}</span>
+        <span class="num-dia">${rotuloDia}</span><span class="qtd-dia">${itens.length}</span>${pontoCiencia(itens)}
         <span class="bandas">${bandas(props)}</span></button>`;
   }
   return html + "</div>";
@@ -147,7 +154,7 @@ export function htmlDetalheDia(chave, grupos, mapaCores) {
       return `<a class="prod-link" href="produto.html?id=${encodeURIComponent(l.id)}">
         <i class="ponto" style="background:${corSegura(mapaCores, l.setorNome || "Sem setor")}"></i>
         <span class="prod-info"><b>${esc(l.produtoNome)}</b>
-          <span class="meta">${esc(l.setorNome)} • ${esc(l.quantidade)} un.${chave === ATRASADOS ? ` • venceu ${d}/${m}` : ""}${l.lote ? " • lote " + esc(l.lote) : ""}</span></span>
+          <span class="meta">${l.cienteEm ? "" : '<b class="sem-ciencia">Sem ciência</b> • '}${esc(l.setorNome)} • ${esc(l.quantidade)} un.${chave === ATRASADOS ? ` • venceu ${d}/${m}` : ""}${l.lote ? " • lote " + esc(l.lote) : ""}</span></span>
         <span class="seta" aria-hidden="true">›</span></a>`;
     }).join("")}`;
 }

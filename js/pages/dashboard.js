@@ -5,13 +5,13 @@ import {
 import {
   $, esc, hojeISO, dataMaisDiasISO, diasRestantes, formatarData, nivelUrgencia,
   ROTULO_STATUS, ROTULO_URGENCIA, toast, mensagemErro, montarMenuGerente,
-  dataValidaISO, mapaCoresPorNome
+  dataValidaISO, mapaCoresPorNome, formatarDataHora
 } from "../util.js";
 import {
   ATRASADOS, agruparPendentes, htmlCalendario, htmlLegenda, htmlDetalheDia
 } from "../calendario.js";
 
-const { perfil } = await exigirPerfil("gerente");
+const { user, perfil } = await exigirPerfil("gerente");
 const M = perfil.mercadoId;
 montarMenuGerente("dashboard", sair);
 
@@ -120,7 +120,7 @@ function desenhar() {
     ["vencido", "vencido", cont.vencido, "Vencidos"],
     ["critico", "critico", cont.critico, "Críticos"],
     ["atencao", "atencao", cont.atencao, "Atenção"],
-    ["todos", "pendentes", visiveis.length, "Sem decisão"]
+    ["semciencia", "semciencia", visiveis.filter((l) => !l.cienteEm).length, "Sem ciência"]
   ];
   $("#cartoes").innerHTML = cartoes.map(([chave, classe, n, rotulo]) => `
     <button type="button" class="cartao ${classe} ${filtroNivel === chave ? "sel" : ""}" data-filtro="${chave}">
@@ -170,9 +170,10 @@ function htmlDecisao(visiveis, fora, foraGlobal) {
   ];
   let html = "";
   for (const [nivel, titulo] of blocos) {
-    if (filtroNivel !== "todos" && filtroNivel !== nivel) continue;
+    if (filtroNivel !== "todos" && filtroNivel !== "semciencia" && filtroNivel !== nivel) continue;
     const lista = visiveis
       .filter((l) => l.nivel === nivel)
+      .filter((l) => filtroNivel !== "semciencia" || !l.cienteEm)
       .sort((a, b) => a.dias - b.dias || String(a.produtoNome).localeCompare(String(b.produtoNome), "pt-BR"));
     if (!lista.length) continue;
     html += `<div class="bloco-titulo">
@@ -186,8 +187,12 @@ function htmlDecisao(visiveis, fora, foraGlobal) {
         <div>
           <a class="nome" href="produto.html?id=${encodeURIComponent(l.id)}">${esc(l.produtoNome)}</a>
           <div class="meta">${metaLinha(l)}</div>
+          ${l.cienteEm
+            ? `<div class="ciente-ok">✔ Ciente em ${esc(formatarDataHora(l.cienteEm))}</div>`
+            : `<div class="ciente-falta">Ainda sem ciência</div>`}
         </div>
         <div class="acoes">
+          ${l.cienteEm ? "" : `<button type="button" class="btn pequeno" data-acao="ciente" data-id="${esc(l.id)}">✔ Estou ciente</button>`}
           <button type="button" class="btn promo pequeno" data-acao="promocao" data-id="${esc(l.id)}">Em promoção</button>
           <button type="button" class="btn sec pequeno" data-acao="retirado" data-id="${esc(l.id)}">Retirado</button>
         </div>
@@ -270,14 +275,21 @@ $("#aba-tratados").addEventListener("click", () => { aba = "tratados"; desenhar(
 $("#conteudo-lista").addEventListener("click", async (ev) => {
   const botao = ev.target.closest("button[data-acao]");
   if (!botao) return;
-  const status = botao.dataset.acao;
+  const acao = botao.dataset.acao;
+  const atual = pendentes.find((x) => x.id === botao.dataset.id) || recentes.find((x) => x.id === botao.dataset.id);
+  // Decidir também conta como ciência: quem decidiu, viu.
+  const ciencia = atual && !atual.cienteEm && acao !== "pendente"
+    ? { cienteEm: serverTimestamp(), cienteUid: user.uid } : {};
+  const status = acao === "ciente" ? (atual ? atual.status : "pendente") : acao;
   botao.disabled = true;
   try {
     await updateDoc(doc(db, "mercados", M, "lancamentos", botao.dataset.id), {
       status,
+      ...ciencia,
       atualizadoEm: serverTimestamp()
     });
-    toast(status === "promocao" ? "Marcado em promoção"
+    toast(acao === "ciente" ? "Ciência confirmada"
+        : status === "promocao" ? "Marcado em promoção"
         : status === "retirado" ? "Marcado como retirado"
         : "Voltou para pendente");
   } catch (e) {

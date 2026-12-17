@@ -109,7 +109,12 @@ service cloud.firestore {
                           && request.resource.data.status in ['pendente', 'promocao', 'retirado']
                           && request.resource.data.atualizadoEm == request.time
                           && request.resource.data.diff(resource.data).affectedKeys()
-                               .hasOnly(['status', 'atualizadoEm']))
+                               .hasOnly(['status', 'atualizadoEm', 'cienteEm', 'cienteUid'])
+                          // Ciência do gerente: carimbo do servidor e o UID de quem confirmou
+                          && (!request.resource.data.diff(resource.data).affectedKeys()
+                                 .hasAny(['cienteEm', 'cienteUid'])
+                              || (request.resource.data.cienteEm == request.time
+                                  && request.resource.data.cienteUid == request.auth.uid)))
                       || (ehSetor(m)
                           && resource.data.setorUid == request.auth.uid
                           && resource.data.status == 'pendente'

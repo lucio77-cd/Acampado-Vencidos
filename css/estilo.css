@@ -381,3 +381,29 @@ button.dia:focus-visible { outline: 3px solid var(--verde); }
 .link-discreto:hover { color: var(--verde); }
 .rodape .meta { margin: 4px 0 0; }
 .assinatura { margin: 10px 0 0; font-size: .7rem; letter-spacing: .08em; color: #a3a6bf; }
+
+/* Ciência do gerente */
+.cartao.semciencia { border-left-color: var(--vermelho); }
+.ciente-ok { font-size: .8rem; font-weight: 700; color: var(--ok); margin-top: 2px; }
+.ciente-falta { font-size: .8rem; font-weight: 700; color: var(--vencido); margin-top: 2px; }
+.sem-ciencia { color: var(--vencido); }
+.ponto-ciencia {
+  position: absolute; bottom: 4px; right: 4px; z-index: 3; width: 11px; height: 11px;
+  border-radius: 50%; background: var(--vermelho); border: 2px solid #fff; box-sizing: border-box;
+}
+.ponto-ciencia.exemplo { position: static; display: inline-block; vertical-align: middle; }
+.dia.atrasados .ponto-ciencia { bottom: auto; top: 50%; transform: translateY(-50%); right: 38px; }
+.ciencia { border-radius: 12px; padding: 12px; margin: 12px 0; }
+.ciencia.ok { background: #e6f4ea; color: #1e6b3a; font-weight: 700; }
+.ciencia.falta { background: #fdecea; border: 1px solid #f3b8b4; }
+.ciencia.falta .btn { margin-top: 10px; }
+
+/* Quadrado do dia: faixa de cima com o número, cores embaixo (sem texto por cima do texto) */
+.dia .bandas { inset: 18px 0 0 0; }
+.dia .num-dia { color: var(--txt); text-shadow: none; top: 2px; font-size: .7rem; }
+.dia .qtd-dia { top: 1px; background: var(--verde); color: #fff; height: 16px; min-width: 16px; font-size: .66rem; }
+.dia .ponto-ciencia { top: auto; bottom: 3px; left: 3px; right: auto; width: 9px; height: 9px; }
+.dia .banda { font-size: .62rem; }
+.dia.atrasados .bandas { inset: 0; }
+.dia.atrasados .num-dia { color: #fff; text-shadow: 0 0 3px rgba(0,0,0,.6); }
+.dia.atrasados .qtd-dia { background: #fff; color: var(--txt); }
