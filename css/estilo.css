@@ -371,3 +371,13 @@ button.dia:focus-visible { outline: 3px solid var(--verde); }
 .auto-info b { display: block; font-size: .88rem; overflow-wrap: anywhere; }
 .auto-info div:first-child { grid-column: 1 / -1; }
 .auto-info b { overflow-wrap: break-word; }
+
+/* Rodapé da tela de entrada: convite para instalar e assinatura, sem chamar atenção */
+.rodape { text-align: center; margin-top: 22px; padding-bottom: 18px; }
+.link-discreto {
+  background: none; border: 0; padding: 6px 8px; font: inherit; font-size: .85rem;
+  color: var(--mudo); text-decoration: underline; cursor: pointer;
+}
+.link-discreto:hover { color: var(--verde); }
+.rodape .meta { margin: 4px 0 0; }
+.assinatura { margin: 10px 0 0; font-size: .7rem; letter-spacing: .08em; color: #a3a6bf; }

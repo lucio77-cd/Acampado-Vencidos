@@ -42,6 +42,7 @@ O setor lança o que está vencendo, o gerente vê tudo numa tela só e decide o
 ├── js/
 │   ├── firebase.js       Inicialização do Firebase e funções de acesso usadas por todas as páginas
 │   ├── util.js           Datas, urgência, cores dos setores, códigos, avisos e menu
+│   ├── instalar.js       Convite discreto para instalar o app (tela de entrada)
 │   ├── calendario.js     Calendário de vencimentos (agrupamento por dia, proporção por setor, HTML)
 │   ├── pwa.js            Manifesto, service worker e aviso de instalação
 │   └── pages/            Um script por página (index, setor, novo, dashboard, produto, subcontas, configuracao)
@@ -78,7 +79,7 @@ O **id do lançamento** é formado por setor + nome do produto (sem acento) + va
 
 ### Setor (celular)
 
-1. Abre o app e entra com o **código de acesso** de 8 caracteres.
+1. Abre o link e entra com o **código de acesso** de 8 caracteres. Na própria tela de entrada, um link discreto ("Instalar o app neste aparelho") instala o app: no Android/Chrome abre o instalador do navegador; no iPhone mostra o passo a passo do Safari. Ele some se o app já estiver instalado.
 2. Vê os últimos lançamentos do setor (7 dias), com o status que o gerente marcou.
 3. Toca em **Novo produto** e preenche, tudo à mão:
    1. **Quem está salvando** (o nome fica guardado no aparelho), **data** (hoje, ou até 6 dias atrás), **produto** (o app sugere os nomes que o setor já lançou), **vencimento** e **quantidade**.

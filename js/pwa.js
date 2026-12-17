@@ -22,6 +22,13 @@ meta("apple-mobile-web-app-capable", "yes");
 meta("apple-mobile-web-app-title", "Vencimentos");
 meta("apple-mobile-web-app-status-bar-style", "default");
 
+// ---------- Instalação: guarda o convite do navegador para a tela de entrada usar ----------
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  window.__conviteInstalar = e;
+  window.dispatchEvent(new Event("convite-instalar"));
+});
+
 // ---------- 2) Ícone para iPhone (desenhado por código) ----------
 function iconeApple() {
   try {

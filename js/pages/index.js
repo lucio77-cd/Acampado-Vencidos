@@ -2,7 +2,10 @@ import {
   auth, db, signInWithEmailAndPassword, signOut, aguardarUsuario,
   carregarPerfil, emailDoCodigo, doc, getDoc, setDoc, serverTimestamp
 } from "../firebase.js";
+import { iniciarInstalacao } from "../instalar.js";
 import { $, limparCodigo, formatarCodigo, mensagemErro } from "../util.js";
+
+iniciarInstalacao();
 
 const msg = $("#msg");
 const erro = (t) => { msg.textContent = t; msg.classList.remove("oculto"); };
