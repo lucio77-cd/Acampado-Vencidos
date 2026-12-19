@@ -36,6 +36,7 @@ O setor lança o que está vencendo, o gerente vê tudo numa tela só e decide o
 ├── dashboard.html        Dashboard do gerente: calendário de vencimentos, cartões, lista de decisão e aba Tratados
 ├── produto.html          Página do produto: ficha completa e decisão (em promoção, retirado, desfazer)
 ├── subcontas.html        Gerente cria setores, gera e desativa códigos de acesso
+├── produtos.html         Gerente vê o catálogo de produtos com código de barras: busca, renomear, excluir, copiar código
 ├── configuracao.html     Nome do mercado e prazos de alerta (atenção e crítico)
 ├── css/
 │   └── estilo.css        Estilos de todas as telas
@@ -44,9 +45,10 @@ O setor lança o que está vencendo, o gerente vê tudo numa tela só e decide o
 │   ├── util.js           Datas, urgência, cores dos setores, códigos, avisos e menu
 │   ├── instalar.js       Convite discreto para instalar o app (tela de entrada)
 │   ├── scanner.js        Leitor de código de barras pela câmera (BarcodeDetector do navegador)
+│   ├── catalogo.js       Catálogo de produtos com cópia no aparelho (poupa leituras do Firestore)
 │   ├── calendario.js     Calendário de vencimentos (agrupamento por dia, proporção por setor, HTML)
 │   ├── pwa.js            Manifesto, service worker e aviso de instalação
-│   └── pages/            Um script por página (index, setor, novo, dashboard, produto, subcontas, configuracao)
+│   └── pages/            Um script por página (index, setor, novo, dashboard, produto, produtos, subcontas, configuracao)
 ├── manifest.webmanifest  Dados do app instalável
 ├── sw.js                 Service worker (rede primeiro, cópia local como reserva)
 ├── icons/
@@ -76,14 +78,15 @@ mercados/{mercadoId}
         codigoBarras (opcional), diaCriacao, criadoEm, atualizadoEm
 ```
 
-O **id do lançamento** é formado por setor + nome do produto (sem acento) + validade. Assim, o mesmo produto com a mesma validade no mesmo setor não pode ser criado duas vezes, nem por quem burlar a tela.
+O **id do lançamento** é formado por setor + produto + validade. O "produto" é o código de barras (quando existe) ou o nome sem acento (até 40 caracteres). Assim, o mesmo produto com a mesma validade no mesmo setor não pode ser criado duas vezes, nem por quem burlar a tela. O mesmo produto lançado uma vez com código e outra sem código conta como dois lançamentos.
 
 ## Código de barras
 
 - Em **Novo produto**, o botão **📷 Ler** abre a câmera e lê o código (EAN, UPC, Code 128, Code 39 e ITF). O mesmo código precisa ser lido duas vezes seguidas, para evitar leitura errada. O código também pode ser digitado ou lido por um leitor USB/Bluetooth.
 - Na primeira vez que um código é salvo, o produto entra no catálogo do mercado (`produtos/{código}`). Nas próximas, ler o código preenche o nome sozinho.
 - A **barra "Buscar produto já salvo"** lista os produtos do catálogo (e os nomes que o setor já lançou) e filtra por nome ou código; escolher um item preenche nome e código.
-- O gerente vê o código no dashboard e na página do produto, com o botão **Copiar código**.
+- O gerente vê o código no dashboard e na página do produto, com o botão **Copiar código**. Na página **Produtos** do menu ele vê o catálogo inteiro, corrige nomes errados e exclui o que não serve.
+- **Leituras do Firestore:** ler um código consulta só aquele documento (1 leitura). A lista da busca fica guardada no aparelho: lida por inteiro uma vez a cada 24 horas e, nas outras aberturas, só com o que mudou. Os nomes que o setor já lançou ficam guardados por 12 horas. Produtos excluídos pelo gerente somem da busca de cada aparelho em até 24 horas.
 - A leitura pela câmera usa o `BarcodeDetector` do navegador (Chrome/Edge no Android e no computador). Onde ele não existe (por exemplo, iPhone), o app avisa e o código é digitado ou lido por leitor externo.
 - A câmera precisa estar liberada em `vercel.json` (`Permissions-Policy: camera=(self)`), e as **regras do Firestore** (`firestore.rules`) precisam ser publicadas de novo no console do Firebase.
 

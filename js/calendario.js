@@ -154,7 +154,7 @@ export function htmlDetalheDia(chave, grupos, mapaCores) {
       return `<a class="prod-link" href="produto.html?id=${encodeURIComponent(l.id)}">
         <i class="ponto" style="background:${corSegura(mapaCores, l.setorNome || "Sem setor")}"></i>
         <span class="prod-info"><b>${esc(l.produtoNome)}</b>
-          <span class="meta">${l.cienteEm ? "" : '<b class="sem-ciencia">Sem ciência</b> • '}${esc(l.setorNome)} • ${esc(l.quantidade)} un.${chave === ATRASADOS ? ` • venceu ${d}/${m}` : ""}${l.lote ? " • lote " + esc(l.lote) : ""}</span></span>
+          <span class="meta">${l.cienteEm ? "" : '<b class="sem-ciencia">Sem ciência</b> • '}${esc(l.setorNome)} • ${esc(l.quantidade)} un.${chave === ATRASADOS ? ` • venceu ${d}/${m}` : ""}</span></span>
         <span class="seta" aria-hidden="true">›</span></a>`;
     }).join("")}`;
 }

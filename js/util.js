@@ -187,6 +187,7 @@ export function montarMenuGerente(ativa, aoSair) {
   const itens = [
     ["dashboard.html", "Dashboard", "dashboard"],
     ["subcontas.html", "Setores", "subcontas"],
+    ["produtos.html", "Produtos", "produtos"],
     ["configuracao.html", "Configuração", "config"]
   ];
   el.className = "menu";

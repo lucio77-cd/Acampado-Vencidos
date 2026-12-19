@@ -75,7 +75,6 @@ function desenhar() {
       <div><dt>Lançado por</dt><dd>${esc(l.responsavel || "—")}</dd></div>
       <div><dt>Lançado em</dt><dd>${esc(criado || "—")}</dd></div>
       <div><dt>Loja</dt><dd>${esc(l.lojaNome || "—")}</dd></div>
-      ${l.lote ? `<div><dt>Lote</dt><dd>${esc(l.lote)}</dd></div>` : ""}
       ${l.codigoBarras ? `<div class="larga"><dt>Código de barras</dt>
         <dd class="codigo-linha"><span class="mono">${esc(l.codigoBarras)}</span>
           <button type="button" class="btn sec pequeno" data-acao="copiar" data-codigo="${esc(l.codigoBarras)}">Copiar código</button></dd></div>` : ""}

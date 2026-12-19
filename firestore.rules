@@ -92,6 +92,7 @@ service cloud.firestore {
         // O setor só cadastra produto novo; renomear um produto existente é com o gerente.
         allow create: if (ehGerente(m) || ehSetor(m)) && produtoValido(request.resource.data, p);
         allow update: if ehGerente(m) && produtoValido(request.resource.data, p);
+        allow delete: if ehGerente(m);
       }
 
       match /lancamentos/{l} {

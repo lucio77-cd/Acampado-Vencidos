@@ -57,7 +57,6 @@ function desenhar() {
           <div class="meta">
             ${esc(l.quantidade)} un. • validade ${formatarData(l.validade)}
             <span class="selo ${nivel}">${ROTULO_URGENCIA[nivel]}</span>
-            ${l.lote ? " • lote " + esc(l.lote) : ""}
           </div>
           <div class="meta">Lançado em ${hora}${l.responsavel ? " por " + esc(l.responsavel) : ""}</div>
         </div>

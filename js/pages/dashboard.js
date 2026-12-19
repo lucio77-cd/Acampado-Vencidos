@@ -79,7 +79,6 @@ function metaLinha(l) {
     esc(l.setorNome),
     esc(l.quantidade) + " un.",
     "vence " + formatarData(l.validade),
-    l.lote ? "lote " + esc(l.lote) : "",
     l.codigoBarras ? "cód. " + esc(l.codigoBarras) : "",
     l.responsavel ? "por " + esc(l.responsavel) : ""
   ].filter(Boolean).join(" • ");
