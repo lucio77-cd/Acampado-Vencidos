@@ -32,6 +32,20 @@
         <label for="data-lanc">Data</label>
         <input id="data-lanc" type="date">
       </div>
+      <div class="campo busca-salvos">
+        <label for="busca">Buscar produto já salvo</label>
+        <input id="busca" type="search" autocomplete="off" placeholder="Digite o nome ou o código">
+        <div id="resultados" class="resultados oculto" role="listbox" aria-label="Produtos já salvos"></div>
+        <span class="ajuda">Escolha um produto da lista para preencher o nome e o código.</span>
+      </div>
+      <div class="campo">
+        <label for="codigo">Código de barras <span class="meta">(opcional)</span></label>
+        <div class="linha-codigo">
+          <input id="codigo" type="text" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="Leia ou digite o código">
+          <button type="button" class="btn sec" id="btn-ler">📷 Ler</button>
+        </div>
+        <span class="ajuda" id="codigo-info">O código lido fica salvo; na próxima vez o nome do produto aparece sozinho.</span>
+      </div>
       <div class="campo">
         <label for="nome">Produto</label>
         <input id="nome" type="text" maxlength="80" autocomplete="off" list="sugestoes" placeholder="Ex.: Iogurte natural 170 g">

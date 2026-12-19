@@ -4,8 +4,9 @@ import {
 } from "../firebase.js";
 import {
   $, esc, hojeISO, dataMaisDiasISO, diasRestantes, formatarData, dataValidaISO,
-  chaveProduto, ROTULO_STATUS, mensagemErro
+  chaveProduto, ROTULO_STATUS, mensagemErro, toast
 } from "../util.js";
+import { abrirLeitor, limparCodigoBarras, codigoBarrasValido } from "../scanner.js";
 
 const { user, perfil } = await exigirPerfil("setor");
 const M = perfil.mercadoId;
@@ -73,9 +74,109 @@ async function carregarSugestoes() {
     $("#sugestoes").innerHTML = [...nomes.values()]
       .sort((a, b) => a.localeCompare(b, "pt-BR"))
       .map((n) => `<option value="${esc(n)}"></option>`).join("");
+    nomes.forEach((n, chave) => { if (!porChave.has(chave)) porChave.set(chave, { nome: n, codigo: "" }); });
   } catch (e) { console.error(e); }
 }
-carregarSugestoes();
+
+// ---------- produtos já salvos (catálogo do mercado) e código de barras ----------
+// O catálogo guarda nome e código de cada produto lido uma vez; o id do documento é o próprio código.
+const porCodigo = new Map();   // código -> { nome, codigo }
+const porChave = new Map();    // chave do nome -> { nome, codigo } (inclui nomes já lançados, sem código)
+let resultadosAtuais = [];
+
+const semAcento = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+async function carregarCatalogo() {
+  try {
+    const snap = await getDocs(query(collection(db, "mercados", M, "produtos"), limit(2000)));
+    snap.docs.forEach((d) => {
+      const x = d.data();
+      const codigo = limparCodigoBarras(x.codigo || d.id);
+      const nome = String(x.nome || "").trim();
+      if (!nome || !codigoBarrasValido(codigo)) return;
+      const item = { nome, codigo };
+      porCodigo.set(codigo, item);
+      porChave.set(chaveProduto(nome), item);
+    });
+  } catch (e) { console.error(e); }
+}
+
+function desenharResultados() {
+  const q = semAcento($("#busca").value).trim();
+  const todos = [...porChave.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  resultadosAtuais = todos
+    .filter((p) => !q || semAcento(p.nome).includes(q) || (p.codigo && p.codigo.toLowerCase().includes(q)))
+    .slice(0, 30);
+  const caixa = $("#resultados");
+  caixa.innerHTML = resultadosAtuais.length
+    ? resultadosAtuais.map((p, i) => `
+        <button type="button" class="resultado" role="option" data-i="${i}">
+          <b>${esc(p.nome)}</b>
+          <small>${p.codigo ? "Código " + esc(p.codigo) : "Sem código salvo"}</small>
+        </button>`).join("")
+    : '<div class="vazio">Nenhum produto salvo encontrado. Preencha abaixo e salve: ele entra na lista.</div>';
+  caixa.classList.remove("oculto");
+}
+
+const esconderResultados = () => $("#resultados").classList.add("oculto");
+$("#busca").addEventListener("focus", desenharResultados);
+$("#busca").addEventListener("input", desenharResultados);
+document.addEventListener("click", (ev) => {
+  if (!ev.target.closest(".busca-salvos")) esconderResultados();
+});
+$("#resultados").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-i]");
+  if (!b) return;
+  const p = resultadosAtuais[Number(b.dataset.i)];
+  if (!p) return;
+  $("#nome").value = p.nome;
+  if (p.codigo) $("#codigo").value = p.codigo;
+  $("#busca").value = "";
+  esconderResultados();
+  infoCodigo(p.codigo ? "Produto salvo: o código já está preenchido." : "");
+  verificarDuplicado();
+  $("#validade").focus();
+});
+
+const TEXTO_CODIGO = "O código lido fica salvo; na próxima vez o nome do produto aparece sozinho.";
+function infoCodigo(texto) { $("#codigo-info").textContent = texto || TEXTO_CODIGO; }
+
+// Código lido (ou digitado): se já está no catálogo, o nome vem sozinho.
+function aplicarCodigo(bruto) {
+  const codigo = limparCodigoBarras(bruto);
+  $("#codigo").value = codigo;
+  if (!codigo) { infoCodigo(); return; }
+  if (!codigoBarrasValido(codigo)) {
+    infoCodigo("Código inválido: use de 4 a 20 letras, números ou hífen.");
+    return;
+  }
+  const salvo = porCodigo.get(codigo);
+  if (salvo) {
+    $("#nome").value = salvo.nome;
+    infoCodigo("Produto reconhecido: " + salvo.nome + ".");
+    verificarDuplicado();
+    $("#validade").focus();
+  } else {
+    infoCodigo("Código novo: ele será salvo junto com este produto.");
+    $("#nome").focus();
+  }
+}
+$("#codigo").addEventListener("change", () => aplicarCodigo($("#codigo").value));
+
+$("#btn-ler").addEventListener("click", async () => {
+  const b = $("#btn-ler");
+  b.disabled = true;
+  try {
+    const lido = await abrirLeitor();
+    if (lido) aplicarCodigo(lido);
+  } catch (e) {
+    toast(e && e.message ? e.message : "Não consegui abrir a câmera.", 5000);
+  } finally {
+    b.disabled = false;
+  }
+});
+
+carregarCatalogo().then(carregarSugestoes);
 
 // ---------- duplicado: mesmo produto e mesmo vencimento neste setor ----------
 function idLancamento(nome, validade) {
@@ -158,7 +259,9 @@ $("#btn-outro").addEventListener("click", () => {
   tokenDup++;
   estado.existente = null;
   estado.modoEditar = false;
-  ["#nome", "#validade", "#quantidade"].forEach((s) => { $(s).value = ""; });
+  ["#nome", "#validade", "#quantidade", "#codigo", "#busca"].forEach((s) => { $(s).value = ""; });
+  infoCodigo();
+  esconderResultados();
   esconder("#aviso-dup");
   esconder("#msg");
   esconder("#card-sucesso");
@@ -179,6 +282,7 @@ $("#btn-salvar").addEventListener("click", async () => {
   const validade = $("#validade").value;
   const qtd = Number($("#quantidade").value);
   const qtdOk = Number.isInteger(qtd) && qtd >= 1 && qtd <= 9999;
+  const codigo = limparCodigoBarras($("#codigo").value);
 
   const botao = $("#btn-salvar");
   botao.disabled = true;
@@ -200,6 +304,7 @@ $("#btn-salvar").addEventListener("click", async () => {
     }
     if (nome.length < 2) return erro("Digite o nome do produto.");
     if (chaveProduto(nome).length < 2) return erro("O nome do produto precisa ter letras ou números.");
+    if (codigo && !codigoBarrasValido(codigo)) return erro("Código de barras inválido: use de 4 a 20 letras, números ou hífen.");
     if (!dataValidaISO(validade)) return erro("Informe o vencimento.");
     if (!qtdOk) return erro("Informe a quantidade (número inteiro maior que zero).");
 
@@ -220,12 +325,26 @@ $("#btn-salvar").addEventListener("click", async () => {
       lojaNome: estado.loja,
       setorUid: UID,
       setorNome: perfil.setorNome,
+      ...(codigo ? { codigoBarras: codigo } : {}),
       status: "pendente",
       diaCriacao: dataLanc,
       criadoEm: serverTimestamp(),
       atualizadoEm: serverTimestamp()
     });
     try { localStorage.setItem(CHAVE_RESP, responsavel); } catch {}
+
+    // Código novo: entra no catálogo, para o próximo lançamento reconhecer o produto sozinho.
+    // Se falhar (ex.: o código já existe), o lançamento já está salvo e segue normalmente.
+    if (codigo && !porCodigo.has(codigo)) {
+      try {
+        await setDoc(doc(db, "mercados", M, "produtos", codigo), {
+          nome, codigo, atualizadoEm: serverTimestamp()
+        });
+        const item = { nome, codigo };
+        porCodigo.set(codigo, item);
+        porChave.set(chaveProduto(nome), item);
+      } catch (e) { console.error(e); }
+    }
 
     sucesso(`${nome}: ${qtd} un., vence ${formatarData(validade)}. Lançado por ${responsavel} no setor ${perfil.setorNome}.`);
   } catch (e) {

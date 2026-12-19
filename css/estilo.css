@@ -407,3 +407,37 @@ button.dia:focus-visible { outline: 3px solid var(--verde); }
 .dia.atrasados .bandas { inset: 0; }
 .dia.atrasados .num-dia { color: #fff; text-shadow: 0 0 3px rgba(0,0,0,.6); }
 .dia.atrasados .qtd-dia { background: #fff; color: var(--txt); }
+
+/* Código de barras: campo com botão de leitura, busca de produtos salvos e tela do leitor */
+.linha-codigo { display: flex; gap: 8px; }
+.linha-codigo input { flex: 1; min-width: 0; }
+.linha-codigo .btn { flex: none; padding: 12px 16px; }
+
+.busca-salvos { position: relative; }
+.resultados {
+  max-height: 260px; overflow-y: auto; background: #fff;
+  border: 1px solid var(--borda); border-radius: 10px; box-shadow: 0 6px 18px rgba(28, 30, 58, .12);
+}
+.resultado {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
+  font: inherit; text-align: left; padding: 10px 12px; background: none; color: var(--txt);
+  border: 0; border-bottom: 1px solid var(--borda); cursor: pointer;
+}
+.resultado:last-child { border-bottom: 0; }
+.resultado:hover, .resultado:focus-visible { background: #f0f1fa; outline: none; }
+.resultado b { font-weight: 700; }
+.resultado small { color: var(--mudo); }
+.resultados .vazio { padding: 12px; }
+
+.leitor {
+  position: fixed; inset: 0; z-index: 300; background: rgba(0, 0, 0, .8);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.leitor-caixa { background: #fff; border-radius: var(--raio); padding: 16px; width: 100%; max-width: 440px; }
+.leitor-caixa h2 { margin-bottom: 10px; }
+.leitor-caixa .meta { margin: 10px 0; }
+
+/* Código de barras na página do produto e nas listas do gerente */
+.ficha .larga { grid-column: 1 / -1; }
+.codigo-linha { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.codigo-linha .mono { font-size: 1.15rem; }

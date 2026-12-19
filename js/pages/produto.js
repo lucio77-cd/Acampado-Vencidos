@@ -3,7 +3,8 @@ import {
 } from "../firebase.js";
 import {
   $, esc, hojeISO, diasRestantes, formatarData, nivelUrgencia, dataValidaISO,
-  ROTULO_STATUS, ROTULO_URGENCIA, toast, mensagemErro, montarMenuGerente, mapaCoresPorNome, corValida, corPadraoSetor, formatarDataHora
+  ROTULO_STATUS, ROTULO_URGENCIA, toast, mensagemErro, montarMenuGerente, mapaCoresPorNome, corValida, corPadraoSetor, formatarDataHora,
+  copiarTexto
 } from "../util.js";
 
 const { user, perfil } = await exigirPerfil("gerente");
@@ -75,7 +76,9 @@ function desenhar() {
       <div><dt>Lançado em</dt><dd>${esc(criado || "—")}</dd></div>
       <div><dt>Loja</dt><dd>${esc(l.lojaNome || "—")}</dd></div>
       ${l.lote ? `<div><dt>Lote</dt><dd>${esc(l.lote)}</dd></div>` : ""}
-      ${l.codigoBarras ? `<div><dt>Código de barras</dt><dd class="mono">${esc(l.codigoBarras)}</dd></div>` : ""}
+      ${l.codigoBarras ? `<div class="larga"><dt>Código de barras</dt>
+        <dd class="codigo-linha"><span class="mono">${esc(l.codigoBarras)}</span>
+          <button type="button" class="btn sec pequeno" data-acao="copiar" data-codigo="${esc(l.codigoBarras)}">Copiar código</button></dd></div>` : ""}
     </dl>
     <h2>Decisão</h2>
     <div class="decisao">${botoes}</div>`;
@@ -90,6 +93,11 @@ alvo.addEventListener("click", async (ev) => {
   const b = ev.target.closest("button[data-acao]");
   if (!b) return;
   const acao = b.dataset.acao;
+  if (acao === "copiar") {
+    const ok = await copiarTexto(b.dataset.codigo || "");
+    toast(ok ? "Código copiado" : "Não consegui copiar. Selecione o código e copie à mão.");
+    return;
+  }
   const status = acao === "ciente" ? atual.status : acao;
   // Decidir também conta como ciência: quem decidiu, viu.
   const ciencia = !atual.cienteEm && acao !== "pendente" ? { cienteEm: serverTimestamp(), cienteUid: user.uid } : {};

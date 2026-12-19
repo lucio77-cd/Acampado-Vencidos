@@ -5,7 +5,7 @@ import {
 import {
   $, esc, hojeISO, dataMaisDiasISO, diasRestantes, formatarData, nivelUrgencia,
   ROTULO_STATUS, ROTULO_URGENCIA, toast, mensagemErro, montarMenuGerente,
-  dataValidaISO, mapaCoresPorNome, formatarDataHora
+  dataValidaISO, mapaCoresPorNome, formatarDataHora, copiarTexto
 } from "../util.js";
 import {
   ATRASADOS, agruparPendentes, htmlCalendario, htmlLegenda, htmlDetalheDia
@@ -80,9 +80,15 @@ function metaLinha(l) {
     esc(l.quantidade) + " un.",
     "vence " + formatarData(l.validade),
     l.lote ? "lote " + esc(l.lote) : "",
+    l.codigoBarras ? "cód. " + esc(l.codigoBarras) : "",
     l.responsavel ? "por " + esc(l.responsavel) : ""
   ].filter(Boolean).join(" • ");
 }
+
+// Botão para copiar o código de barras (só aparece quando o produto tem código).
+const botaoCopiar = (l) => l.codigoBarras
+  ? `<button type="button" class="btn sec pequeno" data-acao="copiar" data-codigo="${esc(l.codigoBarras)}">Copiar código</button>`
+  : "";
 
 function atualizarSetores() {
   const nomes = [...new Set([...pendentes, ...recentes].map((l) => l.setorNome).filter(Boolean))]
@@ -192,6 +198,7 @@ function htmlDecisao(visiveis, fora, foraGlobal) {
             : `<div class="ciente-falta">Ainda sem ciência</div>`}
         </div>
         <div class="acoes">
+          ${botaoCopiar(l)}
           ${l.cienteEm ? "" : `<button type="button" class="btn pequeno" data-acao="ciente" data-id="${esc(l.id)}">✔ Estou ciente</button>`}
           <button type="button" class="btn promo pequeno" data-acao="promocao" data-id="${esc(l.id)}">Em promoção</button>
           <button type="button" class="btn sec pequeno" data-acao="retirado" data-id="${esc(l.id)}">Retirado</button>
@@ -227,6 +234,7 @@ function htmlTratados() {
           <div class="meta">${metaLinha(l)}</div>
         </div>
         <div class="acoes">
+          ${botaoCopiar(l)}
           ${l.status === "promocao"
             ? `<button type="button" class="btn sec pequeno" data-acao="retirado" data-id="${esc(l.id)}">Retirado</button>`
             : ""}
@@ -276,6 +284,11 @@ $("#conteudo-lista").addEventListener("click", async (ev) => {
   const botao = ev.target.closest("button[data-acao]");
   if (!botao) return;
   const acao = botao.dataset.acao;
+  if (acao === "copiar") {
+    const ok = await copiarTexto(botao.dataset.codigo || "");
+    toast(ok ? "Código copiado" : "Não consegui copiar. Abra o produto e copie à mão.");
+    return;
+  }
   const atual = pendentes.find((x) => x.id === botao.dataset.id) || recentes.find((x) => x.id === botao.dataset.id);
   // Decidir também conta como ciência: quem decidiu, viu.
   const ciencia = atual && !atual.cienteEm && acao !== "pendente"

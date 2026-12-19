@@ -33,7 +33,10 @@ service cloud.firestore {
     // Validação dos campos de um novo lançamento (os limites do app, agora também no servidor)
     function lancamentoValido(d) {
       return d.keys().hasOnly(['chave', 'produtoNome', 'validade', 'quantidade', 'responsavel', 'lojaNome',
-                               'setorUid', 'setorNome', 'status', 'diaCriacao', 'criadoEm', 'atualizadoEm'])
+                               'setorUid', 'setorNome', 'status', 'diaCriacao', 'criadoEm', 'atualizadoEm',
+                               'codigoBarras'])
+        && (!('codigoBarras' in d)
+            || (d.codigoBarras is string && d.codigoBarras.matches('^[0-9A-Za-z-]{4,20}$')))
         && d.chave is string && d.chave.matches('^[a-z0-9-]{2,40}$')
         && d.produtoNome is string && d.produtoNome.size() >= 2 && d.produtoNome.size() <= 80
         && d.validade is string && d.validade.matches('^\\d{4}-\\d{2}-\\d{2}$')
@@ -46,10 +49,13 @@ service cloud.firestore {
         && d.atualizadoEm == request.time;
     }
 
-    // Catálogo de produtos: só o nome (2 a 80 caracteres) e a data de atualização
-    function produtoValido(d) {
-      return d.keys().hasOnly(['nome', 'atualizadoEm'])
-        && d.nome is string && d.nome.size() >= 2 && d.nome.size() <= 80;
+    // Catálogo de produtos: nome (2 a 80 caracteres), código de barras (opcional) e data de atualização.
+    // Quando há código, o id do documento é o próprio código.
+    function produtoValido(d, p) {
+      return d.keys().hasOnly(['nome', 'codigo', 'atualizadoEm'])
+        && d.nome is string && d.nome.size() >= 2 && d.nome.size() <= 80
+        && (!('codigo' in d)
+            || (d.codigo is string && d.codigo.matches('^[0-9A-Za-z-]{4,20}$') && d.codigo == p));
     }
 
     match /usuarios/{uid} {
@@ -84,8 +90,8 @@ service cloud.firestore {
         allow read: if ehGerente(m) || ehSetor(m);
 
         // O setor só cadastra produto novo; renomear um produto existente é com o gerente.
-        allow create: if (ehGerente(m) || ehSetor(m)) && produtoValido(request.resource.data);
-        allow update: if ehGerente(m) && produtoValido(request.resource.data);
+        allow create: if (ehGerente(m) || ehSetor(m)) && produtoValido(request.resource.data, p);
+        allow update: if ehGerente(m) && produtoValido(request.resource.data, p);
       }
 
       match /lancamentos/{l} {

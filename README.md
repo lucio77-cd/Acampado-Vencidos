@@ -32,7 +32,7 @@ O setor lança o que está vencendo, o gerente vê tudo numa tela só e decide o
 /
 ├── index.html            Acesso (setor por código, gerente por e-mail e senha)
 ├── setor.html            Tela do setor: últimos lançamentos e botão de novo produto
-├── novo.html             Cadastrar produto: data, produto, vencimento, quantidade e quem salva
+├── novo.html             Cadastrar produto: busca de produtos salvos, código de barras (leitor), vencimento, quantidade e quem salva
 ├── dashboard.html        Dashboard do gerente: calendário de vencimentos, cartões, lista de decisão e aba Tratados
 ├── produto.html          Página do produto: ficha completa e decisão (em promoção, retirado, desfazer)
 ├── subcontas.html        Gerente cria setores, gera e desativa códigos de acesso
@@ -43,6 +43,7 @@ O setor lança o que está vencendo, o gerente vê tudo numa tela só e decide o
 │   ├── firebase.js       Inicialização do Firebase e funções de acesso usadas por todas as páginas
 │   ├── util.js           Datas, urgência, cores dos setores, códigos, avisos e menu
 │   ├── instalar.js       Convite discreto para instalar o app (tela de entrada)
+│   ├── scanner.js        Leitor de código de barras pela câmera (BarcodeDetector do navegador)
 │   ├── calendario.js     Calendário de vencimentos (agrupamento por dia, proporção por setor, HTML)
 │   ├── pwa.js            Manifesto, service worker e aviso de instalação
 │   └── pages/            Um script por página (index, setor, novo, dashboard, produto, subcontas, configuracao)
@@ -67,13 +68,24 @@ mercados/{mercadoId}
     nome, gerenteUid, diasAtencao, diasCritico
   ├─ setores/{uid do setor}
   │     nome, codigo, ativo, cor (#rrggbb, usada no calendário)
+  ├─ produtos/{código de barras}
+  │     nome, codigo, atualizadoEm   (catálogo do mercado: criado na primeira leitura de cada código)
   └─ lancamentos/{setorUid_produto_validade}
         chave, produtoNome, validade (AAAA-MM-DD), quantidade, responsavel, lojaNome,
         setorUid, setorNome, status ("pendente" | "promocao" | "retirado"),
-        diaCriacao, criadoEm, atualizadoEm
+        codigoBarras (opcional), diaCriacao, criadoEm, atualizadoEm
 ```
 
 O **id do lançamento** é formado por setor + nome do produto (sem acento) + validade. Assim, o mesmo produto com a mesma validade no mesmo setor não pode ser criado duas vezes, nem por quem burlar a tela.
+
+## Código de barras
+
+- Em **Novo produto**, o botão **📷 Ler** abre a câmera e lê o código (EAN, UPC, Code 128, Code 39 e ITF). O mesmo código precisa ser lido duas vezes seguidas, para evitar leitura errada. O código também pode ser digitado ou lido por um leitor USB/Bluetooth.
+- Na primeira vez que um código é salvo, o produto entra no catálogo do mercado (`produtos/{código}`). Nas próximas, ler o código preenche o nome sozinho.
+- A **barra "Buscar produto já salvo"** lista os produtos do catálogo (e os nomes que o setor já lançou) e filtra por nome ou código; escolher um item preenche nome e código.
+- O gerente vê o código no dashboard e na página do produto, com o botão **Copiar código**.
+- A leitura pela câmera usa o `BarcodeDetector` do navegador (Chrome/Edge no Android e no computador). Onde ele não existe (por exemplo, iPhone), o app avisa e o código é digitado ou lido por leitor externo.
+- A câmera precisa estar liberada em `vercel.json` (`Permissions-Policy: camera=(self)`), e as **regras do Firestore** (`firestore.rules`) precisam ser publicadas de novo no console do Firebase.
 
 ## Fluxo
 
@@ -128,7 +140,7 @@ O app não sabe se o produto foi vendido: ele serve para o gerente acompanhar o 
 
 ## Desafios e decisões
 
-**Cadastro manual, sem foto nem código de barras.** Padaria, açougue e hortifruti nem sempre têm código de barras, e a leitura da foto errava com impressão apagada. Decisão: tudo é digitado, e o produto é identificado pelo nome (sem acento e em minúsculas). "Iogurte Natural" e "iogurte  natural" contam como o mesmo; grafias diferentes viram produtos diferentes. As sugestões de nome ajudam a manter a mesma grafia. Sem bibliotecas externas, a página também ficou mais leve e a política de segurança mais restrita.
+**Código de barras opcional, sem foto.** Padaria, açougue e hortifruti nem sempre têm código de barras, e a leitura da foto errava com impressão apagada. Decisão: o código é opcional e o produto continua sendo identificado pelo nome (sem acento e em minúsculas). "Iogurte Natural" e "iogurte  natural" contam como o mesmo; grafias diferentes viram produtos diferentes. As sugestões de nome e a busca de produtos salvos ajudam a manter a mesma grafia, e quem lê o código reaproveita o nome já salvo. A leitura usa só o recurso do navegador, sem bibliotecas externas, o que mantém a página leve e a política de segurança restrita; em navegadores sem esse recurso o código é digitado.
 
 ## Próximos passos possíveis
 
