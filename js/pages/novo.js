@@ -230,8 +230,11 @@ if (!leitorDisponivel()) {
 }
 
 // Vencimento escolhido: o cursor vai direto para a quantidade, e Enter salva.
+// Só a partir do ano 2000: ao digitar o ano no computador, "0002" já é uma data válida
+// e o cursor pularia no meio da digitação.
 $("#validade").addEventListener("change", () => {
-  if (dataValidaISO($("#validade").value)) $("#quantidade").focus();
+  const v = $("#validade").value;
+  if (dataValidaISO(v) && v >= "2000-01-01") $("#quantidade").focus();
 });
 $("#quantidade").addEventListener("keydown", (ev) => {
   if (ev.key === "Enter") {
