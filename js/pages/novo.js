@@ -6,7 +6,7 @@ import {
   $, esc, hojeISO, dataMaisDiasISO, diasRestantes, formatarData, dataValidaISO,
   chaveProduto, ROTULO_STATUS, mensagemErro, toast
 } from "../util.js";
-import { abrirLeitor, limparCodigoBarras, codigoBarrasValido } from "../scanner.js";
+import { abrirLeitor, limparCodigoBarras, codigoBarrasValido, leitorDisponivel } from "../scanner.js";
 import { catalogoLocal, sincronizarCatalogo, buscarCodigo, guardarLocal } from "../catalogo.js";
 
 const { user, perfil } = await exigirPerfil("setor");
@@ -209,16 +209,34 @@ $("#codigo").addEventListener("input", () => {
   if (estado.existente || estado.modoEditar) verificarDuplicado();
 });
 
-$("#btn-ler").addEventListener("click", async () => {
-  const b = $("#btn-ler");
-  b.disabled = true;
+// Abre a câmera; produto conhecido volta com o nome preenchido e o cursor no vencimento.
+const botoesLer = ["#btn-ler", "#btn-ler-rapido", "#btn-proximo"].map((s) => $(s));
+async function lerCodigo() {
+  botoesLer.forEach((b) => { b.disabled = true; });
   try {
     const lido = await abrirLeitor();
-    if (lido) aplicarCodigo(lido);
+    if (lido) await aplicarCodigo(lido);
   } catch (e) {
     toast(e && e.message ? e.message : "Não consegui abrir a câmera.", 5000);
   } finally {
-    b.disabled = false;
+    botoesLer.forEach((b) => { b.disabled = false; });
+  }
+}
+botoesLer.forEach((b) => b.addEventListener("click", lerCodigo));
+// Sem leitura pela câmera (ex.: iPhone), os botões grandes saem e sobra o campo de código.
+if (!leitorDisponivel()) {
+  $("#btn-ler-rapido").classList.add("oculto");
+  $("#btn-proximo").classList.add("oculto");
+}
+
+// Vencimento escolhido: o cursor vai direto para a quantidade, e Enter salva.
+$("#validade").addEventListener("change", () => {
+  if (dataValidaISO($("#validade").value)) $("#quantidade").focus();
+});
+$("#quantidade").addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter") {
+    ev.preventDefault();
+    $("#btn-salvar").click();
   }
 });
 
@@ -309,7 +327,7 @@ function sucesso(texto) {
 }
 
 // Novo produto sem recarregar a página: mantém quem está salvando e a data.
-$("#btn-outro").addEventListener("click", () => {
+function novoLancamento(focar = true) {
   tokenDup++;
   tokenCodigo++;
   estado.existente = null;
@@ -323,8 +341,11 @@ $("#btn-outro").addEventListener("click", () => {
   $("#card-dados").classList.remove("oculto");
   atualizarBotao();
   window.scrollTo({ top: 0 });
-  $("#nome").focus();
-});
+  if (focar) $("#nome").focus();
+}
+$("#btn-outro").addEventListener("click", () => novoLancamento());
+// Fluxo rápido: limpa a tela e já abre a câmera para o próximo produto.
+$("#btn-proximo").addEventListener("click", () => { novoLancamento(false); lerCodigo(); });
 
 $("#btn-salvar").addEventListener("click", async () => {
   esconder("#msg");
@@ -413,3 +434,20 @@ $("#btn-salvar").addEventListener("click", async () => {
     if ($("#card-sucesso").classList.contains("oculto")) atualizarBotao();
   }
 });
+
+// ---------- atalhos de entrada ----------
+// novo.html?nome=...&codigo=... ("Lançar de novo" na lista do setor): só falta vencimento e quantidade.
+// novo.html?ler=1: abre a câmera ao entrar.
+{
+  const params = new URLSearchParams(location.search);
+  const nomeUrl = (params.get("nome") || "").trim().replace(/\s+/g, " ").slice(0, 80);
+  const codigoUrl = limparCodigoBarras(params.get("codigo") || "");
+  if (nomeUrl) $("#nome").value = nomeUrl;
+  if (codigoUrl && codigoBarrasValido(codigoUrl)) await aplicarCodigo(codigoUrl);
+  if (nomeUrl) {
+    if (!codigoUrl) infoCodigo("Produto escolhido da lista: informe o vencimento e a quantidade.");
+    verificarDuplicado();
+    $("#validade").focus();
+  }
+  if (params.get("ler") === "1" && !nomeUrl && leitorDisponivel()) lerCodigo();
+}

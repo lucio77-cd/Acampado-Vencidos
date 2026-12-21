@@ -6,11 +6,13 @@ import {
   $, esc, diasRestantes, formatarData, nivelUrgencia,
   ROTULO_STATUS, ROTULO_URGENCIA, toast, mensagemErro
 } from "../util.js";
+import { leitorDisponivel } from "../scanner.js";
 
 const { user, perfil } = await exigirPerfil("setor");
 const M = perfil.mercadoId;
 $("#sub").textContent = "Setor: " + perfil.setorNome;
 $("#btn-sair").addEventListener("click", sair);
+if (!leitorDisponivel()) $("#btn-ler-lista").classList.add("oculto");
 
 let cfg = { diasAtencao: 7, diasCritico: 3 };
 try {
@@ -30,6 +32,12 @@ function ultimosDias(n) {
 const dias7 = ultimosDias(7);
 
 let itens = [];
+
+// "Lançar de novo": abre a tela de novo produto já com o nome (e o código) deste lançamento.
+function linkNovo(l) {
+  return "novo.html?nome=" + encodeURIComponent(l.produtoNome || "") +
+    (l.codigoBarras ? "&codigo=" + encodeURIComponent(l.codigoBarras) : "");
+}
 
 function quando(l) {
   return l.criadoEm && l.criadoEm.toDate ? l.criadoEm.toDate() : new Date();
@@ -55,16 +63,17 @@ function desenhar() {
           <strong>${esc(l.produtoNome)}</strong>
           <span class="selo ${esc(l.status)}">${esc(ROTULO_STATUS[l.status] || l.status)}</span>
           <div class="meta">
-            ${esc(l.quantidade)} un. • validade ${formatarData(l.validade)}
+            ${esc(l.quantidade)} un. • validade ${formatarData(l.validade)}${l.codigoBarras ? " • cód. " + esc(l.codigoBarras) : ""}
             <span class="selo ${nivel}">${ROTULO_URGENCIA[nivel]}</span>
           </div>
           <div class="meta">Lançado em ${hora}${l.responsavel ? " por " + esc(l.responsavel) : ""}</div>
         </div>
-        ${pendente ? `
-          <div class="acoes">
+        <div class="acoes">
+          <a class="btn pequeno" href="${esc(linkNovo(l))}">Lançar de novo</a>
+          ${pendente ? `
             <button type="button" class="btn sec pequeno" data-acao="qtd" data-id="${esc(l.id)}">Corrigir qtd.</button>
-            <button type="button" class="btn perigo pequeno" data-acao="excluir" data-id="${esc(l.id)}">Excluir</button>
-          </div>` : ""}
+            <button type="button" class="btn perigo pequeno" data-acao="excluir" data-id="${esc(l.id)}">Excluir</button>` : ""}
+        </div>
       </div>`;
   }).join("");
 }

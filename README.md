@@ -84,6 +84,8 @@ O **id do lançamento** é formado por setor + produto + validade. O "produto" �
 
 - Em **Novo produto**, o botão **📷 Ler** abre a câmera e lê o código (EAN, UPC, Code 128, Code 39 e ITF). O mesmo código precisa ser lido duas vezes seguidas, para evitar leitura errada. O código também pode ser digitado ou lido por um leitor USB/Bluetooth.
 - Na primeira vez que um código é salvo, o produto entra no catálogo do mercado (`produtos/{código}`). Nas próximas, ler o código preenche o nome sozinho.
+- **Fluxo rápido:** na lista do setor, **📷 Ler código e lançar** abre a câmera direto. Produto conhecido volta com o nome preenchido e o cursor no vencimento; escolhida a data, o cursor vai para a quantidade e **Enter** salva. Na tela de sucesso, **📷 Ler próximo produto** limpa a tela e abre a câmera de novo.
+- **Lançar de novo:** cada item da lista do setor tem esse botão; ele abre o cadastro com nome e código preenchidos, faltando só vencimento e quantidade (`novo.html?nome=...&codigo=...`).
 - A **barra "Buscar produto já salvo"** lista os produtos do catálogo (e os nomes que o setor já lançou) e filtra por nome ou código; escolher um item preenche nome e código.
 - O gerente vê o código no dashboard e na página do produto, com o botão **Copiar código**. Na página **Produtos** do menu ele vê o catálogo inteiro, corrige nomes errados e exclui o que não serve.
 - **Leituras do Firestore:** ler um código consulta só aquele documento (1 leitura). A lista da busca fica guardada no aparelho: lida por inteiro uma vez a cada 24 horas e, nas outras aberturas, só com o que mudou. Os nomes que o setor já lançou ficam guardados por 12 horas. Produtos excluídos pelo gerente somem da busca de cada aparelho em até 24 horas.
