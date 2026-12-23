@@ -162,7 +162,8 @@ $("#resultados").addEventListener("click", (ev) => {
   const p = resultadosAtuais[Number(b.dataset.i)];
   if (!p) return;
   $("#nome").value = p.nome;
-  if (p.codigo) $("#codigo").value = p.codigo;
+  tokenCodigo++;   // descarta uma busca de código ainda em andamento
+  $("#codigo").value = p.codigo || "";
   $("#busca").value = "";
   esconderResultados();
   infoCodigo(p.codigo ? "Produto salvo: o código já está preenchido." : "");
@@ -259,8 +260,11 @@ function idLancamento(nome, validade, codigo) {
   return chave.length >= 2 ? `${UID}_${chave}_${validade}` : "";
 }
 
+let salvando = false;
+
 function atualizarBotao() {
   const b = $("#btn-salvar");
+  if (salvando) { b.disabled = true; return; }
   if (estado.existente) {
     if (estado.modoEditar) { b.textContent = "Atualizar quantidade"; b.disabled = false; }
     else { b.textContent = "Já lançado"; b.disabled = true; }
@@ -314,8 +318,19 @@ async function verificarDuplicado() {
   } catch (e) { console.error(e); }
   if (t === tokenDup) atualizarBotao();
 }
+// Se o código é de um produto do catálogo e o nome foi trocado, o código era do outro produto:
+// mantê-lo faria o produto novo aparecer como "já lançado".
+function soltarCodigoDeOutroProduto() {
+  const salvo = porCodigo.get(limparCodigoBarras($("#codigo").value));
+  const nome = $("#nome").value.trim().replace(/\s+/g, " ");
+  if (!salvo || !nome || chaveProduto(salvo.nome) === chaveProduto(nome)) return false;
+  tokenCodigo++;
+  $("#codigo").value = "";
+  infoCodigo("O código era de \"" + salvo.nome + "\" e foi retirado. Leia o código do produto novo, se tiver.");
+  return true;
+}
 $("#validade").addEventListener("change", verificarDuplicado);
-$("#nome").addEventListener("change", verificarDuplicado);
+$("#nome").addEventListener("change", () => { soltarCodigoDeOutroProduto(); verificarDuplicado(); });
 $("#nome").addEventListener("input", () => {
   // Mudou o nome depois de um aviso: o aviso e a correção valiam para o nome anterior.
   if (estado.existente || estado.modoEditar) verificarDuplicado();
@@ -351,8 +366,10 @@ $("#btn-outro").addEventListener("click", () => novoLancamento());
 $("#btn-proximo").addEventListener("click", () => { novoLancamento(false); lerCodigo(); });
 
 $("#btn-salvar").addEventListener("click", async () => {
+  if (salvando) return;
   esconder("#msg");
   const erro = (t) => mostrar("#msg", t, "erro");
+  soltarCodigoDeOutroProduto();
 
   const responsavel = $("#responsavel").value.trim().replace(/\s+/g, " ");
   const dataLanc = $("#data-lanc").value;
@@ -362,8 +379,8 @@ $("#btn-salvar").addEventListener("click", async () => {
   const qtdOk = Number.isInteger(qtd) && qtd >= 1 && qtd <= 9999;
   const codigo = limparCodigoBarras($("#codigo").value);
 
-  const botao = $("#btn-salvar");
-  botao.disabled = true;
+  salvando = true;
+  atualizarBotao();
   try {
     // Corrigir a quantidade de um lançamento que já existe
     if (estado.existente && estado.modoEditar) {
@@ -428,12 +445,16 @@ $("#btn-salvar").addEventListener("click", async () => {
   } catch (e) {
     console.error(e);
     if (e && e.code === "permission-denied") {
-      erro("Não foi possível salvar. Pode ser que este produto já tenha sido lançado.");
       await verificarDuplicado();
+      if (!estado.existente) {
+        erro("O servidor recusou a gravação (sem permissão). Este produto não foi salvo. " +
+             "Avise o gerente: confira se as regras do Firestore foram publicadas.");
+      }
     } else {
       erro(mensagemErro(e));
     }
   } finally {
+    salvando = false;
     if ($("#card-sucesso").classList.contains("oculto")) atualizarBotao();
   }
 });

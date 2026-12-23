@@ -46,9 +46,15 @@ export function dataValidaISO(iso) {
 
 // Identificador do produto a partir do nome: sem acento, minúsculo, só letras, números e "-".
 // "Iogurte  Natural 170g" e "iogurte natural 170 g" não são iguais; o aviso de duplicado cobre o mesmo texto.
+// Nomes longos (mais de 40) levam um resumo do nome inteiro no fim: sem isso, "... 90 g" e "... 140 g"
+// ficariam com a mesma chave e o segundo apareceria como já lançado.
 export function chaveProduto(nome) {
-  return String(nome || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
+  const s = String(nome || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  if (s.length <= 40) return s;
+  let h = 2166136261;   // FNV-1a de 32 bits
+  for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  return s.slice(0, 31).replace(/-+$/, "") + "-" + h.toString(16).padStart(8, "0");
 }
 
 // ---------- Urgência e status ----------
