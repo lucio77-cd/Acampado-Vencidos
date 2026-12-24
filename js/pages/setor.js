@@ -165,11 +165,18 @@ onSnapshot(
   }
 );
 
-onSnapshot(
-  query(col, where("setorNome", "==", perfil.setorNome), where("status", "in", ["pendente", "promocao"])),
-  (snap) => {
-    vencidos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-    desenharVencidos();
-  },
-  erroSnap
-);
+function assinarVencidos(filtro, reserva) {
+  onSnapshot(
+    query(col, filtro, where("status", "in", ["pendente", "promocao"])),
+    (snap) => {
+      vencidos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      desenharVencidos();
+    },
+    (e) => {
+      // Regras novas ainda não publicadas: mostra ao menos os vencidos deste código de acesso.
+      if (reserva && e && e.code === "permission-denied") assinarVencidos(reserva);
+      else erroSnap(e);
+    }
+  );
+}
+assinarVencidos(where("setorNome", "==", perfil.setorNome), where("setorUid", "==", user.uid));
