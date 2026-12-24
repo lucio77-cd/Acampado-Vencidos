@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vencidos perdidos — Vencimentos</title>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <h1><img class="logo" src="icons/logo.svg" alt="Acampado Supermercados"><span class="titulo">Vencidos perdidos<small id="sub">Gerente</small></span></h1>
+  </header>
+  <nav id="menu"></nav>
+  <main class="conteudo estreito">
+    <div id="msg" class="msg erro oculto"></div>
+    <div class="resumo" id="resumo"></div>
+    <div class="filtros tres">
+      <select id="f-setor" aria-label="Setor"><option value="">Todos os setores</option></select>
+      <select id="f-periodo" aria-label="Período">
+        <option value="tudo">Todo o período</option>
+        <option value="mes">Este mês</option>
+        <option value="anterior">Mês passado</option>
+        <option value="7">Últimos 7 dias</option>
+      </select>
+      <select id="f-status" aria-label="Status">
+        <option value="aguardando">Aguardando gerente</option>
+        <option value="coleta">Aguardando coleta</option>
+        <option value="concluido">Troca concluída</option>
+        <option value="descartado">Descartado</option>
+        <option value="">Todos os status</option>
+      </select>
+    </div>
+    <div id="lista"><div class="vazio">Carregando...</div></div>
+    <section class="card" style="margin-top:16px">
+      <h2>Perda do mês por produto</h2>
+      <div id="ranking"></div>
+    </section>
+  </main>
+  <script type="module" src="js/pages/perdas.js"></script>
+</body>
+</html>

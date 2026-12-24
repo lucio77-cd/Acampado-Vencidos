@@ -283,6 +283,8 @@ function mostrarAvisoDuplicado() {
     ${formatarHora(l.criadoEm)}${l.responsavel ? " • " + esc(l.responsavel) : ""} • ${esc(ROTULO_STATUS[l.status] || l.status)}<br>
     ${pendente
       ? "Se a quantidade estiver errada, corrija. Se não, não precisa lançar de novo."
+      : l.perdido
+      ? 'Ele já foi retirado como vencido. Se achou mais unidades, use <a href="retirar.html">Lançar perdido</a>.'
       : "O gerente já decidiu sobre ele. Não é possível alterar."}
     <div class="acoes" style="margin-top:8px">
       ${pendente ? '<button type="button" class="btn sec pequeno" id="btn-corrigir">Corrigir quantidade</button>' : ""}

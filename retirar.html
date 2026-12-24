@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Retirar vencido — Vencimentos</title>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <h1><img class="logo" src="icons/logo.svg" alt="Acampado Supermercados"><span class="titulo">Retirar vencido<small id="sub">Setor</small></span></h1>
+    <a class="btn sec pequeno" href="setor.html">Voltar</a>
+  </header>
+  <main class="conteudo estreito">
+    <section class="card" id="card-form">
+      <h2 id="titulo">Lançar perdido</h2>
+      <div class="campo">
+        <label for="nome">Produto</label>
+        <input id="nome" type="text" maxlength="80" autocomplete="off">
+      </div>
+      <div class="campo" id="campo-codigo">
+        <label for="codigo">Código de barras <span class="meta">(opcional)</span></label>
+        <div class="linha-codigo">
+          <input id="codigo" type="text" maxlength="20" autocomplete="off">
+          <button type="button" class="btn sec" id="btn-ler">📷 Ler</button>
+        </div>
+      </div>
+      <div class="campo">
+        <label for="validade">Validade</label>
+        <input id="validade" type="date">
+      </div>
+      <div class="campo">
+        <label for="quantidade">Quantidade retirada</label>
+        <input id="quantidade" type="number" inputmode="numeric" min="1" max="9999">
+        <span class="ajuda" id="ajuda-qtd"></span>
+      </div>
+      <div class="campo">
+        <label for="foto">Foto do produto retirado (obrigatória)</label>
+        <input id="foto" type="file" accept="image/*" capture="environment">
+        <img id="previa" class="previa oculto" alt="Foto escolhida">
+      </div>
+      <div class="campo">
+        <label for="responsavel">Quem está retirando</label>
+        <input id="responsavel" type="text" maxlength="40" autocomplete="name">
+      </div>
+      <div id="msg" class="msg erro oculto"></div>
+      <button type="button" class="btn grande" id="btn-salvar">Enviar para o gerente</button>
+      <p class="meta">Depois de enviar não dá para editar nem excluir.</p>
+    </section>
+  </main>
+  <script type="module" src="js/pages/retirar.js"></script>
+</body>
+</html>

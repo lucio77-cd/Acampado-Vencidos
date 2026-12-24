@@ -49,7 +49,14 @@ function desenhar() {
   const criado = l.criadoEm && l.criadoEm.toDate
     ? l.criadoEm.toDate().toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
 
-  const botoes = l.status === "pendente"
+  const vencido = dias !== null && dias < 0;
+  const botoes = l.perdido
+    ? `<a class="btn sec" href="perdas.html">Retirado como vencido: ver perda</a>`
+    : vencido && l.status === "pendente"
+    ? `<span class="meta">Vencido: aguardando retirada pelo setor.</span>`
+    : vencido && l.status === "promocao"
+    ? `<button type="button" class="btn sec" data-acao="pendente">Desfazer</button>`
+    : l.status === "pendente"
     ? `<button type="button" class="btn promo" data-acao="promocao">Em promoção</button>
        <button type="button" class="btn sec" data-acao="retirado">Retirado</button>`
     : l.status === "promocao"

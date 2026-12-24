@@ -13,8 +13,18 @@
   </header>
 
   <main class="conteudo estreito">
+    <nav class="abas" aria-label="Telas do setor">
+      <a class="ativa" href="setor.html">Lançamentos</a>
+      <a href="perdidos.html">Vencidos perdidos</a>
+    </nav>
     <a class="btn grande" id="btn-ler-lista" href="novo.html?ler=1" style="margin-bottom:10px">📷 Ler código e lançar</a>
     <a class="btn sec grande" href="novo.html">+ Novo produto</a>
+
+    <section class="card oculto" id="card-vencidos" style="margin-top:14px">
+      <h2>Vencidos para retirar</h2>
+      <p class="meta">Tire da prateleira, conte e fotografe.</p>
+      <div id="vencidos"></div>
+    </section>
 
     <section class="card" style="margin-top:14px">
       <h2>Últimos lançamentos</h2>

@@ -199,8 +199,10 @@ function htmlDecisao(visiveis, fora, foraGlobal) {
         <div class="acoes">
           ${botaoCopiar(l)}
           ${l.cienteEm ? "" : `<button type="button" class="btn pequeno" data-acao="ciente" data-id="${esc(l.id)}">✔ Estou ciente</button>`}
-          <button type="button" class="btn promo pequeno" data-acao="promocao" data-id="${esc(l.id)}">Em promoção</button>
-          <button type="button" class="btn sec pequeno" data-acao="retirado" data-id="${esc(l.id)}">Retirado</button>
+          ${l.dias < 0
+            ? '<span class="meta">Aguardando retirada pelo setor</span>'
+            : `<button type="button" class="btn promo pequeno" data-acao="promocao" data-id="${esc(l.id)}">Em promoção</button>
+               <button type="button" class="btn sec pequeno" data-acao="retirado" data-id="${esc(l.id)}">Retirado</button>`}
         </div>
       </div>`).join("");
   }
@@ -234,10 +236,12 @@ function htmlTratados() {
         </div>
         <div class="acoes">
           ${botaoCopiar(l)}
-          ${l.status === "promocao"
+          ${l.status === "promocao" && l.validade >= hojeISO()
             ? `<button type="button" class="btn sec pequeno" data-acao="retirado" data-id="${esc(l.id)}">Retirado</button>`
             : ""}
-          <button type="button" class="btn sec pequeno" data-acao="pendente" data-id="${esc(l.id)}">Desfazer</button>
+          ${l.perdido
+            ? '<a class="btn sec pequeno" href="perdas.html">Ver perda</a>'
+            : `<button type="button" class="btn sec pequeno" data-acao="pendente" data-id="${esc(l.id)}">Desfazer</button>`}
         </div>
       </div>`;
   }).join("");

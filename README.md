@@ -125,6 +125,14 @@ pendente ──► em promoção ──► retirado
 Urgência (calculada pelos dias restantes e pelos prazos da configuração, padrão 7 e 3 dias):
 vencido (menos de 0), crítico (até o prazo crítico), atenção (até o prazo de atenção).
 
+## Vencidos perdidos
+
+- **Setor:** a tela de lançamentos mostra **Vencidos para retirar** (todos os vencidos ainda não retirados, de qualquer data de lançamento). **Retirar vencido** pede quantidade real e foto. **Lançar perdido** (aba Vencidos perdidos) serve para o que não estava na lista. Depois de enviado, o setor só consulta.
+- **Gerente:** menu **Vencidos perdidos** (`perdas.html`), com o mesmo login de sempre. Decide **Troca fornecedor** (Aguardando coleta, depois Concluído) ou **Descarte**. **Corrigir decisão** devolve para Aguardando gerente, mantendo o histórico.
+- **Dados:** `mercados/{m}/perdidos/{id}` (registro e miniatura) e `mercados/{m}/fotos/{id}` (foto comprimida, no próprio Firestore, sem Storage). Retirada vinda da lista usa o id do lançamento, que não duplica. Nada é apagado.
+- **Travas:** vencido não pode ser excluído, marcado em promoção nem como "retirado" sem o registro da perda.
+- Ao atualizar, **publique `firestore.rules`** no console do Firebase junto com o deploy.
+
 ## Visual
 
 As cores vêm do logo: azul `#3d4096` (principal) e vermelho `#e53935` (detalhes e botão de promoção). As variáveis ficam no começo de `css/estilo.css`. O logo é um SVG feito à mão (`icons/logo.svg`), sem imagem externa, e os ícones do app usam a mesma tenda e o A.

@@ -2,7 +2,7 @@
 // Estratégia "rede primeiro": quando há internet, sempre pega a versão mais nova
 // dos arquivos (assim, quando você atualizar o GitHub, o app atualiza junto).
 // Sem internet, usa a última cópia guardada. Dados do Firebase nunca são guardados aqui.
-const CACHE = "vencimentos-v1";
+const CACHE = "vencimentos-v2";
 const BASICOS = [
   "index.html",
   "css/estilo.css",

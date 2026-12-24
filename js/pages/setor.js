@@ -3,7 +3,7 @@ import {
   collection, query, where, onSnapshot, serverTimestamp
 } from "../firebase.js";
 import {
-  $, esc, diasRestantes, formatarData, nivelUrgencia,
+  $, esc, hojeISO, diasRestantes, formatarData, nivelUrgencia,
   ROTULO_STATUS, ROTULO_URGENCIA, toast, mensagemErro
 } from "../util.js";
 import { leitorDisponivel } from "../scanner.js";
@@ -32,6 +32,26 @@ function ultimosDias(n) {
 const dias7 = ultimosDias(7);
 
 let itens = [];
+let vencidos = [];
+const venceu = (l) => l.validade < hojeISO();
+const botaoRetirar = (l) =>
+  `<a class="btn perigo pequeno" href="retirar.html?id=${encodeURIComponent(l.id)}">Retirar vencido</a>`;
+
+// Todos os vencidos ainda não retirados do setor, mesmo os lançados há mais de 7 dias
+// (inclui os de um código antigo do mesmo setor).
+function desenharVencidos() {
+  const lista = vencidos.filter(venceu).sort((a, b) => a.validade.localeCompare(b.validade));
+  $("#card-vencidos").classList.toggle("oculto", !lista.length);
+  $("#vencidos").innerHTML = lista.map((l) => `
+    <div class="linha-setor">
+      <div>
+        <strong>${esc(l.produtoNome)}</strong>
+        ${l.status === "promocao" ? '<span class="selo promocao">Em promoção</span>' : ""}
+        <div class="meta">${esc(l.quantidade)} un. • venceu em ${formatarData(l.validade)}</div>
+      </div>
+      <div class="acoes">${botaoRetirar(l)}</div>
+    </div>`).join("");
+}
 
 // "Lançar de novo": abre a tela de novo produto já com o nome (e o código) deste lançamento.
 function linkNovo(l) {
@@ -45,11 +65,12 @@ function quando(l) {
 
 function desenhar() {
   const lista = $("#lista");
-  if (!itens.length) {
+  const ativos = itens.filter((l) => !l.perdido && !venceu(l));
+  if (!ativos.length) {
     lista.innerHTML = '<div class="vazio">Nenhum lançamento nos últimos 7 dias.</div>';
     return;
   }
-  const ordenados = [...itens].sort((a, b) => quando(b) - quando(a));
+  const ordenados = [...ativos].sort((a, b) => quando(b) - quando(a));
   lista.innerHTML = ordenados.map((l) => {
     const dias = diasRestantes(l.validade);
     const nivel = nivelUrgencia(dias, cfg);
@@ -70,6 +91,7 @@ function desenhar() {
         </div>
         <div class="acoes">
           <a class="btn pequeno" href="${esc(linkNovo(l))}">Lançar de novo</a>
+          ${l.status !== "retirado" ? botaoRetirar(l) : ""}
           ${pendente ? `
             <button type="button" class="btn sec pequeno" data-acao="qtd" data-id="${esc(l.id)}">Corrigir qtd.</button>
             <button type="button" class="btn perigo pequeno" data-acao="excluir" data-id="${esc(l.id)}">Excluir</button>` : ""}
@@ -141,4 +163,13 @@ onSnapshot(
     if (e && e.code === "failed-precondition") assinarSimples();
     else erroSnap(e);
   }
+);
+
+onSnapshot(
+  query(col, where("setorNome", "==", perfil.setorNome), where("status", "in", ["pendente", "promocao"])),
+  (snap) => {
+    vencidos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    desenharVencidos();
+  },
+  erroSnap
 );

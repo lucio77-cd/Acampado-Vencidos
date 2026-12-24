@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vencidos perdidos — Vencimentos</title>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header class="topo">
+    <h1><img class="logo" src="icons/logo.svg" alt="Acampado Supermercados"><span class="titulo">Vencidos perdidos<small id="sub">Setor</small></span></h1>
+    <button type="button" class="btn sec pequeno" id="btn-sair">Sair</button>
+  </header>
+  <main class="conteudo estreito">
+    <nav class="abas" aria-label="Telas do setor">
+      <a href="setor.html">Lançamentos</a>
+      <a class="ativa" href="perdidos.html">Vencidos perdidos</a>
+    </nav>
+    <a class="btn grande" href="retirar.html" style="margin-bottom:14px">+ Lançar perdido</a>
+    <div id="msg" class="msg erro oculto"></div>
+    <div id="lista"><div class="vazio">Carregando...</div></div>
+  </main>
+  <script type="module" src="js/pages/perdidos.js"></script>
+</body>
+</html>

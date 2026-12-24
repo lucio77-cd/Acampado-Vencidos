@@ -194,6 +194,7 @@ export function montarMenuGerente(ativa, aoSair) {
     ["dashboard.html", "Dashboard", "dashboard"],
     ["subcontas.html", "Setores", "subcontas"],
     ["produtos.html", "Produtos", "produtos"],
+    ["perdas.html", "Vencidos perdidos", "perdas"],
     ["configuracao.html", "Configuração", "config"]
   ];
   el.className = "menu";
@@ -204,3 +205,11 @@ export function montarMenuGerente(ativa, aoSair) {
     `<button type="button" id="btn-sair">Sair</button>`;
   document.getElementById("btn-sair").addEventListener("click", aoSair);
 }
+
+// ---------- Vencidos perdidos ----------
+export const ROTULO_PERDA = {
+  aguardando: "Aguardando gerente",
+  coleta: "Aguardando coleta",
+  concluido: "Troca concluída",
+  descartado: "Descartado"
+};
