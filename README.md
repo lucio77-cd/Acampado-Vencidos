@@ -127,9 +127,9 @@ vencido (menos de 0), crítico (até o prazo crítico), atenção (até o prazo 
 
 ## Vencidos perdidos
 
-- **Setor:** a tela de lançamentos mostra **Vencidos para retirar** (todos os vencidos ainda não retirados, de qualquer data de lançamento). **Retirar vencido** pede quantidade real e foto. **Lançar perdido** (aba Vencidos perdidos) serve para o que não estava na lista. Depois de enviado, o setor só consulta.
+- **Setor:** a tela de lançamentos mostra **Vencidos para retirar** (todos os vencidos ainda não retirados, de qualquer data de lançamento). **Retirar vencido** pede a quantidade real. **Lançar perdido** (aba Vencidos perdidos) serve para o que não estava na lista. Depois de enviado, o setor só consulta.
 - **Gerente:** menu **Vencidos perdidos** (`perdas.html`), com o mesmo login de sempre. Decide **Troca fornecedor** (Aguardando coleta, depois Concluído) ou **Descarte**. **Corrigir decisão** devolve para Aguardando gerente, mantendo o histórico.
-- **Dados:** `mercados/{m}/perdidos/{id}` (registro e miniatura) e `mercados/{m}/fotos/{id}` (foto comprimida, no próprio Firestore, sem Storage). Retirada vinda da lista usa o id do lançamento, que não duplica. Nada é apagado.
+- **Dados:** `mercados/{m}/perdidos/{id}` (sem foto: o app não envia fotos). Retirada vinda da lista usa o id do lançamento, que não duplica. Nada é apagado.
 - **Travas:** vencido não pode ser excluído, marcado em promoção nem como "retirado" sem o registro da perda.
 - Ao atualizar, **publique `firestore.rules`** no console do Firebase junto com o deploy.
 

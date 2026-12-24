@@ -2,7 +2,7 @@ import {
   db, exigirPerfil, sair, doc, collection, query, where, onSnapshot, writeBatch, serverTimestamp, Timestamp
 } from "../firebase.js";
 import { $, esc, toast, mensagemErro, montarMenuGerente, ROTULO_PERDA } from "../util.js";
-import { htmlPerda, ampliarFoto } from "../perdas-comum.js";
+import { htmlPerda } from "../perdas-comum.js";
 
 const { user, perfil } = await exigirPerfil("gerente");
 const M = perfil.mercadoId;
@@ -77,8 +77,6 @@ function desenhar() {
 
 let decidindo = false;
 $("#lista").addEventListener("click", async (ev) => {
-  const foto = ev.target.closest("[data-foto]");
-  if (foto) return ampliarFoto(M, foto.dataset.foto);
   const botao = ev.target.closest("button[data-acao]");
   if (!botao || decidindo) return;
   const p = itens.find((x) => x.id === botao.dataset.id);

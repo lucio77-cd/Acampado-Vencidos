@@ -1,6 +1,6 @@
 import { db, exigirPerfil, sair, collection, query, where, onSnapshot } from "../firebase.js";
 import { $, toast, mensagemErro } from "../util.js";
-import { htmlPerda, ampliarFoto } from "../perdas-comum.js";
+import { htmlPerda } from "../perdas-comum.js";
 
 const { perfil } = await exigirPerfil("setor");
 const M = perfil.mercadoId;
@@ -10,11 +10,6 @@ if (new URLSearchParams(location.search).get("ok")) {
   toast("Enviado para o gerente");
   history.replaceState(null, "", location.pathname);
 }
-
-$("#lista").addEventListener("click", (ev) => {
-  const b = ev.target.closest("[data-foto]");
-  if (b) ampliarFoto(M, b.dataset.foto);
-});
 
 const ms = (p) => (p.retiradoEm && p.retiradoEm.toMillis ? p.retiradoEm.toMillis() : Date.now());
 onSnapshot(

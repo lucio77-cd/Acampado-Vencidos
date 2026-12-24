@@ -58,7 +58,7 @@ service cloud.firestore {
     // Vencido perdido: criado pelo setor, sempre aguardando o gerente.
     function perdidoValido(d) {
       return d.keys().hasOnly(['produtoNome', 'chave', 'codigoBarras', 'validade', 'quantidade', 'quantidadeLancada',
-                               'miniatura', 'setorUid', 'setorNome', 'responsavel', 'lancamentoId', 'status',
+                               'setorUid', 'setorNome', 'responsavel', 'lancamentoId', 'status',
                                'retiradoEm', 'historico'])
         && d.produtoNome is string && d.produtoNome.size() >= 2 && d.produtoNome.size() <= 80
         && d.chave is string && d.chave.matches('^[a-z0-9-]{2,40}$')
@@ -67,7 +67,6 @@ service cloud.firestore {
         && (!('codigoBarras' in d)
             || (d.codigoBarras is string && d.codigoBarras.matches('^[0-9A-Za-z-]{4,20}$')))
         && d.responsavel is string && d.responsavel.size() >= 2 && d.responsavel.size() <= 40
-        && d.miniatura is string && d.miniatura.size() <= 40000
         && d.setorUid == request.auth.uid
         && d.setorNome == perfil().setorNome
         && d.status == 'aguardando'
@@ -204,17 +203,6 @@ service cloud.firestore {
                          || (ehSetor(m) && resource.data.setorNome == perfil().setorNome);
         allow create: if ehSetor(m) && perdidoValido(request.resource.data);
         allow update: if ehGerente(m) && decisaoValida();
-      }
-
-      // Foto inteira de cada perda (mesmo id), separada para as listas ficarem leves.
-      match /fotos/{p} {
-        allow get: if ehGerente(m)
-                   || (ehSetor(m) && resource.data.setorNome == perfil().setorNome);
-        allow create: if ehSetor(m)
-                      && request.resource.data.keys().hasOnly(['dados', 'setorNome'])
-                      && request.resource.data.setorNome == perfil().setorNome
-                      && request.resource.data.dados is string
-                      && request.resource.data.dados.size() <= 400000;
       }
     }
   }

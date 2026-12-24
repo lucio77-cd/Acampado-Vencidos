@@ -2,7 +2,6 @@ import { db, exigirPerfil, doc, getDoc, collection, writeBatch, serverTimestamp 
 import { $, hojeISO, dataValidaISO, formatarData, chaveProduto, mensagemErro } from "../util.js";
 import { abrirLeitor, limparCodigoBarras, codigoBarrasValido, leitorDisponivel } from "../scanner.js";
 import { buscarCodigo } from "../catalogo.js";
-import { comprimirFoto } from "../perdas-comum.js";
 
 const { user, perfil } = await exigirPerfil("setor");
 const M = perfil.mercadoId;
@@ -18,7 +17,6 @@ const CHAVE_RESP = "vencimentos.responsavel." + user.uid;
 try { $("#responsavel").value = localStorage.getItem(CHAVE_RESP) || ""; } catch {}
 
 let origem = null;
-let foto = null;
 let salvando = false;
 
 if (id) {
@@ -62,25 +60,6 @@ $("#btn-ler").addEventListener("click", async () => {
   } catch (e) { erro(e.message || "Não consegui abrir a câmera."); }
 });
 
-let tokenFoto = 0;
-$("#foto").addEventListener("change", async () => {
-  const t = ++tokenFoto;
-  foto = null;
-  $("#previa").classList.add("oculto");
-  const arquivo = $("#foto").files[0];
-  if (!arquivo) return;
-  try {
-    const nova = await comprimirFoto(arquivo);
-    if (t !== tokenFoto) return;
-    foto = nova;
-    $("#previa").src = foto.dados;
-    $("#previa").classList.remove("oculto");
-  } catch (e) {
-    console.error(e);
-    erro("Não consegui abrir essa foto. Tire outra.");
-  }
-});
-
 $("#btn-salvar").addEventListener("click", async () => {
   if (salvando) return;
   $("#msg").classList.add("oculto");
@@ -95,7 +74,6 @@ $("#btn-salvar").addEventListener("click", async () => {
   if (codigo && !codigoBarrasValido(codigo)) return erro("Código de barras inválido.");
   if (!dataValidaISO(validade)) return erro("Informe a validade.");
   if (!Number.isInteger(qtd) || qtd < 1 || qtd > 9999) return erro("A quantidade precisa ser um número inteiro maior que zero.");
-  if (!foto) return erro("Tire a foto do produto retirado.");
   if (responsavel.length < 2) return erro("Digite o nome de quem está retirando.");
   if (validade > hojeISO() && !confirm(`ATENÇÃO: a validade ${formatarData(validade)} ainda não passou. Lançar como perdido mesmo assim?`)) return;
   if (validade === hojeISO() && !confirm("Este produto vence hoje. Retirar como perdido?")) return;
@@ -115,7 +93,6 @@ $("#btn-salvar").addEventListener("click", async () => {
       validade,
       quantidade: qtd,
       ...(origem ? { quantidadeLancada: origem.quantidade, lancamentoId: id } : {}),
-      miniatura: foto.miniatura,
       setorUid: user.uid,
       setorNome: perfil.setorNome,
       responsavel,
@@ -123,7 +100,6 @@ $("#btn-salvar").addEventListener("click", async () => {
       retiradoEm: serverTimestamp(),
       historico: []
     });
-    lote.set(doc(db, "mercados", M, "fotos", idPerda), { dados: foto.dados, setorNome: perfil.setorNome });
     if (origem) {
       lote.update(doc(db, "mercados", M, "lancamentos", id), {
         status: "retirado", perdido: true, atualizadoEm: serverTimestamp()
